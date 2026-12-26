@@ -1,19 +1,4 @@
 const $ = (id) => document.getElementById(id);
-const listEl = $('list');
-const searchEl = $('search');
-const emptyEl = $('empty');
-const panelEl = $('editorPanel');
-const titleEl = $('ruleTitle');
-const fileEl = $('ruleFile');
-const contentEl = $('content');
-const statusEl = $('status');
-const saveBtn = $('saveBtn');
-const deleteBtn = $('deleteBtn');
-const newDialog = $('newDialog');
-
-let current = null;
-let dirty = false;
-let searchTimer = null;
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -25,6 +10,180 @@ async function api(path, options = {}) {
   return data;
 }
 
+// --- Small helpers ---
+const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+function thaiDate(d) {
+  const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return d || '';
+  return `${Number(m[3])} ${MONTHS_TH[Number(m[2]) - 1] || ''} ${Number(m[1]) + 543}`;
+}
+
+function hueOf(text) {
+  let h = 0;
+  for (const ch of String(text || '')) h = (h * 31 + ch.codePointAt(0)) % 360;
+  return h;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+function highlight(text, query) {
+  const safe = escapeHtml(text || '');
+  const terms = String(query || '').toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
+  if (!terms.length) return safe;
+  const re = new RegExp(`(${terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+  return safe.replace(re, '<mark>$1</mark>');
+}
+
+function chipEl(tag) {
+  const span = document.createElement('span');
+  span.className = 'chip';
+  span.style.setProperty('--h', hueOf(tag));
+  span.textContent = tag;
+  return span;
+}
+
+// --- Markdown preview (read mode) ---
+function inlineMd(s) {
+  let out = escapeHtml(s);
+  out = out.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+  return out;
+}
+
+function renderMarkdown(src) {
+  const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
+  let i = 0;
+  if (lines[0] === '---') {
+    let j = 1;
+    while (j < lines.length && lines[j] !== '---') j += 1;
+    if (j < lines.length) i = j + 1;
+  }
+  const html = [];
+  const listRe = /^(\s*)([-*+]|\d+\.)\s+(.*)$/;
+  const hrRe = /^\s*(-{3,}|\*{3,}|_{3,})\s*$/;
+  let skippedH1 = false;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    if (/^```/.test(line)) {
+      const lang = line.slice(3).trim();
+      const buf = [];
+      i += 1;
+      while (i < lines.length && !/^```/.test(lines[i])) {
+        buf.push(lines[i]);
+        i += 1;
+      }
+      i += 1;
+      html.push(`<pre><code${lang ? ` data-lang="${escapeHtml(lang)}"` : ''}>${escapeHtml(buf.join('\n'))}</code></pre>`);
+      continue;
+    }
+    if (!line.trim()) {
+      i += 1;
+      continue;
+    }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) {
+      const level = h[1].length;
+      if (level === 1 && !skippedH1) {
+        skippedH1 = true; // the hero already shows the title
+        i += 1;
+        continue;
+      }
+      html.push(`<h${level}>${inlineMd(h[2])}</h${level}>`);
+      i += 1;
+      continue;
+    }
+    if (hrRe.test(line)) {
+      html.push('<hr>');
+      i += 1;
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      const buf = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        buf.push(lines[i].replace(/^\s*>\s?/, ''));
+        i += 1;
+      }
+      html.push(`<blockquote>${inlineMd(buf.join(' '))}</blockquote>`);
+      continue;
+    }
+    if (listRe.test(line)) {
+      const ordered = /^\s*\d+\./.test(line);
+      const items = [];
+      while (i < lines.length && listRe.test(lines[i])) {
+        const m = lines[i].match(listRe);
+        items.push(`<li${m[1].length >= 2 ? ' class="sub"' : ''}>${inlineMd(m[3])}</li>`);
+        i += 1;
+      }
+      html.push(ordered ? `<ol>${items.join('')}</ol>` : `<ul>${items.join('')}</ul>`);
+      continue;
+    }
+    if (line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const splitRow = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+      const head = splitRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].includes('|')) {
+        rows.push(splitRow(lines[i]));
+        i += 1;
+      }
+      const thead = head.map((c) => `<th>${inlineMd(c)}</th>`).join('');
+      const tbody = rows.map((r) => `<tr>${r.map((c) => `<td>${inlineMd(c)}</td>`).join('')}</tr>`).join('');
+      html.push(`<div class="table-wrap"><table><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>`);
+      continue;
+    }
+    const buf = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(#{1,6}\s|```)/.test(lines[i]) &&
+      !/^\s*([-*+]|\d+\.)\s/.test(lines[i]) &&
+      !/^\s*>/.test(lines[i]) &&
+      !hrRe.test(lines[i])
+    ) {
+      buf.push(lines[i]);
+      i += 1;
+    }
+    if (buf.length) html.push(`<p>${inlineMd(buf.join(' '))}</p>`);
+    else i += 1;
+  }
+  return html.join('\n');
+}
+
+// --- App state & views ---
+const homeView = $('homeView');
+const ruleView = $('ruleView');
+const listEl = $('list');
+const searchEl = $('search');
+const statsEl = $('stats');
+const chipsEl = $('tagChips');
+const ruleTitle = $('ruleTitle');
+const ruleMeta = $('ruleMeta');
+const ruleFile = $('ruleFile');
+const previewEl = $('rulePreview');
+const contentEl = $('content');
+const statusEl = $('status');
+const saveBtn = $('saveBtn');
+const editBtn = $('editBtn');
+const cancelEditBtn = $('cancelEditBtn');
+const deleteBtn = $('deleteBtn');
+const newDialog = $('newDialog');
+
+let allRules = [];
+let current = null;
+let currentContent = '';
+let dirty = false;
+let editing = false;
+let activeTag = '';
+let searchTimer = null;
+let lastQuery = '';
+
 function setStatus(text, isError = false) {
   statusEl.textContent = text;
   statusEl.className = isError ? 'status error' : 'status';
@@ -34,69 +193,203 @@ function confirmLeave() {
   return !dirty || confirm('มีการแก้ไขที่ยังไม่บันทึก. ต้องการออกหรือไม่?');
 }
 
-function renderList(items) {
+function renderStats() {
+  const tags = new Set(allRules.flatMap((r) => r.tags));
+  const latest = allRules.map((r) => r.updated).filter(Boolean).sort().pop();
+  statsEl.innerHTML = '';
+  for (const [value, label] of [
+    [String(allRules.length), 'กฎทั้งหมด'],
+    [String(tags.size), 'หมวด (tags)'],
+    [latest ? thaiDate(latest) : '—', 'อัปเดตล่าสุด'],
+  ]) {
+    const tile = document.createElement('div');
+    tile.className = 'stat';
+    const v = document.createElement('div');
+    v.className = 'stat-value';
+    v.textContent = value;
+    const l = document.createElement('div');
+    l.className = 'stat-label';
+    l.textContent = label;
+    tile.append(v, l);
+    statsEl.append(tile);
+  }
+}
+
+function renderChips() {
+  const tags = [...new Set(allRules.flatMap((r) => r.tags))].sort();
+  chipsEl.innerHTML = '';
+  if (!tags.length) return;
+  const all = document.createElement('button');
+  all.type = 'button';
+  all.className = 'chip chip-btn' + (activeTag === '' ? ' active' : '');
+  all.textContent = 'ทั้งหมด';
+  all.addEventListener('click', () => {
+    activeTag = '';
+    renderChips();
+    refreshList();
+  });
+  chipsEl.append(all);
+  for (const tag of tags) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip chip-btn' + (activeTag === tag ? ' active' : '');
+    btn.style.setProperty('--h', hueOf(tag));
+    btn.textContent = tag;
+    btn.addEventListener('click', () => {
+      activeTag = activeTag === tag ? '' : tag;
+      renderChips();
+      refreshList();
+    });
+    chipsEl.append(btn);
+  }
+}
+
+function ruleCard(rule, query = '') {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'card';
+  card.style.setProperty('--h', hueOf(rule.tags && rule.tags[0] ? rule.tags[0] : rule.title));
+
+  const top = document.createElement('div');
+  top.className = 'card-top';
+  const tags = document.createElement('div');
+  tags.className = 'card-tags';
+  for (const t of (rule.tags || []).slice(0, 3)) tags.append(chipEl(t));
+  top.append(tags);
+  if (rule.priority) {
+    const p = document.createElement('span');
+    p.className = 'card-prio';
+    p.textContent = `P${rule.priority}`;
+    top.append(p);
+  }
+
+  const h = document.createElement('h3');
+  h.innerHTML = highlight(rule.title || rule.file, query);
+  const p = document.createElement('p');
+  p.innerHTML = highlight(rule.summary || 'ยังไม่มีรายละเอียด', query);
+  const foot = document.createElement('div');
+  foot.className = 'card-foot';
+  const name = document.createElement('span');
+  name.textContent = rule.file;
+  foot.append(name);
+  if (rule.updated) {
+    const d = document.createElement('span');
+    d.textContent = `· ${thaiDate(rule.updated)}`;
+    foot.append(d);
+  }
+
+  card.append(top, h, p, foot);
+  card.addEventListener('click', () => openRule(rule.file));
+  return card;
+}
+
+function renderCards(items, query = '') {
   listEl.innerHTML = '';
   if (!items.length) {
     const note = document.createElement('div');
     note.className = 'note';
-    note.textContent = searchEl.value.trim() ? 'ไม่พบกฎที่ค้นหา' : 'ยังไม่มีกฎ — กด “เพิ่มกฎ”';
+    note.textContent = query
+      ? `ไม่พบกฎที่ค้นหา “${query}”`
+      : activeTag
+        ? `ไม่มีกฎในหมวด “${activeTag}”`
+        : 'ยังไม่มีกฎ — กด “+ เพิ่มกฎ” หรือ “นำเข้ากฎ”';
     listEl.append(note);
     return;
   }
-  for (const item of items) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'item' + (current && current === item.file ? ' active' : '');
-    const t = document.createElement('div');
-    t.className = 't';
-    t.textContent = item.title;
-    const f = document.createElement('div');
-    f.className = 'f';
-    f.textContent = item.file;
-    btn.append(t, f);
-    if (item.snippet) {
-      const s = document.createElement('div');
-      s.className = 's';
-      s.textContent = item.snippet;
-      btn.append(s);
-    }
-    btn.addEventListener('click', () => openRule(item.file));
-    listEl.append(btn);
+  for (const r of items) listEl.append(ruleCard(r, query));
+}
+
+function renderList() {
+  const items = activeTag ? allRules.filter((r) => (r.tags || []).includes(activeTag)) : allRules;
+  renderCards(items, '');
+}
+
+async function runSearch(q) {
+  const { hits } = await api(`/api/search?q=${encodeURIComponent(q)}`);
+  const byFile = new Map(allRules.map((r) => [r.file, r]));
+  let items = hits.map((h) => {
+    const base = byFile.get(h.file) || { file: h.file, title: h.file.replace(/^rules\//, '').replace(/\.md$/, ''), tags: [], summary: '', priority: '', updated: '' };
+    return { ...base, summary: (h.snippets[0] && h.snippets[0].line) || base.summary };
+  });
+  if (activeTag) items = items.filter((r) => (r.tags || []).includes(activeTag));
+  renderCards(items, q);
+}
+
+function refreshList() {
+  if (lastQuery) {
+    runSearch(lastQuery).catch((err) => setStatus(err.message, true));
+  } else {
+    renderList();
   }
 }
 
 async function loadRules() {
   const { rules } = await api('/api/rules');
-  renderList(rules);
+  allRules = rules;
+  renderStats();
+  renderChips();
+  refreshList();
 }
 
-async function loadSearch(q) {
-  const { hits } = await api(`/api/search?q=${encodeURIComponent(q)}`);
-  const rules = hits.map((h) => ({
-    file: h.file,
-    title: h.file.replace(/^rules\//, '').replace(/\.md$/, ''),
-    snippet: (h.snippets[0] && h.snippets[0].line) || '',
-  }));
-  renderList(rules);
+function showHome() {
+  current = null;
+  editing = false;
+  dirty = false;
+  ruleView.hidden = true;
+  homeView.hidden = false;
+  $('appMain').scrollTop = 0;
 }
 
-async function openRule(file) {
+function setEditing(on) {
+  editing = on;
+  previewEl.hidden = on;
+  contentEl.hidden = !on;
+  saveBtn.hidden = !on;
+  cancelEditBtn.hidden = !on;
+  editBtn.hidden = on;
+  if (on) {
+    contentEl.value = currentContent;
+    contentEl.focus();
+  }
+}
+
+function renderRuleView() {
+  const rule = allRules.find((r) => r.file === current) || { file: current, title: current, tags: [] };
+  ruleTitle.textContent = rule.title || current;
+  ruleMeta.innerHTML = '';
+  for (const t of rule.tags || []) ruleMeta.append(chipEl(t));
+  if (rule.updated) {
+    const d = document.createElement('span');
+    d.className = 'rule-file';
+    d.style.marginTop = '0';
+    d.textContent = `อัปเดต ${thaiDate(rule.updated)}`;
+    ruleMeta.append(d);
+  }
+  const hero = ruleView.querySelector('.rule-hero');
+  hero.style.setProperty('--h', hueOf(rule.tags && rule.tags[0] ? rule.tags[0] : rule.title));
+  ruleFile.textContent = current;
+  previewEl.innerHTML = renderMarkdown(currentContent);
+  previewEl.hidden = editing;
+  contentEl.hidden = !editing;
+  saveBtn.hidden = !editing;
+  cancelEditBtn.hidden = !editing;
+  editBtn.hidden = editing;
+}
+
+async function openRule(file, { edit = false } = {}) {
   if (current === file) return;
   if (!confirmLeave()) return;
   try {
     const data = await api(`/api/rules/${encodeURIComponent(file.replace(/^rules\//, ''))}`);
     current = file;
+    currentContent = data.content;
     dirty = false;
-    emptyEl.hidden = true;
-    panelEl.hidden = false;
-    titleEl.textContent = file.replace(/^rules\//, '').replace(/\.md$/, '');
-    fileEl.textContent = file;
-    contentEl.value = data.content;
     setStatus('');
-    document.querySelectorAll('.item').forEach((el) => {
-      el.classList.toggle('active', el.querySelector('.f').textContent === file);
-    });
-    if (searchEl.value.trim()) loadSearch(searchEl.value.trim());
+    homeView.hidden = true;
+    ruleView.hidden = false;
+    renderRuleView();
+    if (edit) setEditing(true);
+    $('appMain').scrollTop = 0;
   } catch (err) {
     alert(err.message);
   }
@@ -110,12 +403,13 @@ async function saveRule() {
       method: 'PUT',
       body: JSON.stringify({ content: contentEl.value }),
     });
+    currentContent = contentEl.value;
     dirty = false;
+    editing = false;
+    const { rules } = await api('/api/rules');
+    allRules = rules;
+    renderRuleView();
     setStatus('บันทึกแล้ว');
-    const meta = contentEl.value.match(/^---\r?\n([\s\S]*?)\r?\n---/);
-    const titleMatch = meta && meta[1].match(/^title:\s*(.+)$/m);
-    if (titleMatch) titleEl.textContent = titleMatch[1].trim().replace(/^["']|["']$/g, '');
-    if (searchEl.value.trim()) loadSearch(searchEl.value.trim());
   } catch (err) {
     setStatus(err.message, true);
   } finally {
@@ -128,12 +422,8 @@ async function deleteRule() {
   if (!confirm(`ลบ ${current} ถาวร?`)) return;
   try {
     await api(`/api/rules/${encodeURIComponent(current.replace(/^rules\//, ''))}`, { method: 'DELETE' });
-    current = null;
-    dirty = false;
-    panelEl.hidden = true;
-    emptyEl.hidden = false;
-    searchEl.value = '';
-    loadRules();
+    showHome();
+    await loadRules();
   } catch (err) {
     setStatus(err.message, true);
   }
@@ -141,13 +431,9 @@ async function deleteRule() {
 
 searchEl.addEventListener('input', () => {
   clearTimeout(searchTimer);
-  const q = searchEl.value.trim();
   searchTimer = setTimeout(() => {
-    if (q) {
-      loadSearch(q).catch((err) => setStatus(err.message, true));
-    } else {
-      loadRules();
-    }
+    lastQuery = searchEl.value.trim();
+    refreshList();
   }, 200);
 });
 
@@ -156,13 +442,24 @@ contentEl.addEventListener('input', () => {
   setStatus('ยังไม่บันทึก');
 });
 
+$('backBtn').addEventListener('click', () => {
+  if (confirmLeave()) showHome();
+});
+editBtn.addEventListener('click', () => setEditing(true));
+cancelEditBtn.addEventListener('click', () => {
+  if (dirty && !confirm('ยกเลิกการแก้ไข?')) return;
+  dirty = false;
+  setEditing(false);
+  renderRuleView();
+  setStatus('');
+});
 saveBtn.addEventListener('click', saveRule);
 deleteBtn.addEventListener('click', deleteRule);
 
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 's') {
     e.preventDefault();
-    saveRule();
+    if (editing && !ruleView.hidden) saveRule();
   }
 });
 
@@ -194,9 +491,10 @@ $('newForm').addEventListener('submit', async (e) => {
     current = null;
     dirty = false;
     searchEl.value = '';
+    lastQuery = '';
+    activeTag = '';
     await loadRules();
-    await openRule(data.rule.file);
-    contentEl.focus();
+    await openRule(data.rule.file, { edit: true });
     setStatus('สร้างกฎแล้ว — เขียนรายละเอียดต่อได้เลย');
   } catch (err) {
     alert(err.message);
@@ -241,6 +539,8 @@ $('importForm').addEventListener('submit', async (e) => {
     current = null;
     dirty = false;
     searchEl.value = '';
+    lastQuery = '';
+    activeTag = '';
     await loadRules();
     if (data.rules.length) await openRule(data.rules[0].file);
     setStatus(`นำเข้าแล้ว ${data.rules.length} กฎ: ${data.rules.map((r) => r.file).join(', ')}`);
@@ -406,7 +706,6 @@ $('modelForm').addEventListener('submit', async (e) => {
       }),
     });
     modelDialog.close();
-    setStatus('บันทึกการตั้งค่าโมเดลแล้ว');
   } catch (err) {
     setModelStatus(err.message, true);
   }
@@ -550,7 +849,8 @@ function openVault() {
     lockScreen.hidden = true;
     lockScreen.classList.remove('unlocked');
     document.querySelector('.topbar').hidden = false;
-    document.querySelector('.layout').hidden = false;
+    $('appMain').hidden = false;
+    showHome();
     loadRules().catch((err) => {
       listEl.innerHTML = `<div class="note">โหลดไม่ได้: ${err.message}</div>`;
     });

@@ -47,41 +47,60 @@
   </div>
 
   <header class="topbar" hidden>
-    <div class="brand">LASTRAGING <span>กฎกลางของทุก agent</span></div>
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="40" height="40"><rect width="64" height="64" rx="14" fill="#1f3358"/><rect x="15" y="20" width="5" height="5" rx="1" fill="#fff"/><rect x="24" y="20" width="21" height="5" rx="2.5" fill="#93c5fd"/><rect x="15" y="29.5" width="5" height="5" rx="1" fill="#fff"/><rect x="24" y="29.5" width="26" height="5" rx="2.5" fill="#fff"/><rect x="15" y="39" width="5" height="5" rx="1" fill="#fff"/><rect x="24" y="39" width="26" height="5" rx="2.5" fill="#fff"/></svg>
+      </span>
+      <div class="brand-text">
+        <div class="brand-name">LASTRAGING</div>
+        <div class="brand-sub">กฎกลางของทุก agent</div>
+      </div>
+    </div>
     <div class="topbar-actions">
-      <button id="modelBtn">ตั้งค่าโมเดล</button>
-      <button id="importBtn">นำเข้ากฎจาก Markdown</button>
+      <button id="modelBtn" class="ghost">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        ตั้งค่าโมเดล
+      </button>
+      <button id="importBtn" class="ghost">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg>
+        นำเข้ากฎ
+      </button>
       <button id="newBtn" class="primary">+ เพิ่มกฎ</button>
     </div>
   </header>
 
-  <div class="layout" hidden>
-    <aside class="sidebar">
-      <input id="search" type="search" placeholder="ค้นหากฎ…" autocomplete="off">
-      <div id="list" class="list"></div>
-    </aside>
-
-    <main class="editor">
-      <div id="empty" class="empty">
-        <p>เลือกกฎจากด้านซ้าย หรือกด “เพิ่มกฎ” เพื่อเริ่ม</p>
+  <main id="appMain" class="app" hidden>
+    <section id="homeView" class="home">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="search" type="search" placeholder="ค้นหากฎ… เช่น ภาษา, commit, ดีไซน์" autocomplete="off">
       </div>
 
-      <section id="editorPanel" hidden>
-        <div class="editor-head">
-          <div>
-            <h1 id="ruleTitle">—</h1>
-            <div id="ruleFile" class="rule-file"></div>
-          </div>
-          <div class="actions">
-            <button id="saveBtn" class="primary">บันทึก</button>
-            <button id="deleteBtn" class="danger">ลบ</button>
-          </div>
+      <div class="stats" id="stats"></div>
+      <div class="chips" id="tagChips"></div>
+      <div id="list" class="cards"></div>
+    </section>
+
+    <section id="ruleView" class="rule-view" hidden>
+      <div class="rule-bar">
+        <button id="backBtn" class="ghost">← กลับ</button>
+        <div class="rule-actions">
+          <button id="editBtn" class="ghost">แก้ไข</button>
+          <button id="cancelEditBtn" class="ghost" hidden>ยกเลิก</button>
+          <button id="saveBtn" class="primary" hidden>บันทึก</button>
+          <button id="deleteBtn" class="danger">ลบ</button>
         </div>
-        <textarea id="content" spellcheck="false"></textarea>
-        <div id="status" class="status"></div>
-      </section>
-    </main>
-  </div>
+      </div>
+      <div class="rule-hero">
+        <h1 id="ruleTitle">—</h1>
+        <div class="rule-meta" id="ruleMeta"></div>
+        <div id="ruleFile" class="rule-file"></div>
+      </div>
+      <div id="status" class="status"></div>
+      <article id="rulePreview" class="preview"></article>
+      <textarea id="content" spellcheck="false" hidden></textarea>
+    </section>
+  </main>
 
   <dialog id="newDialog">
     <form id="newForm" method="dialog">
