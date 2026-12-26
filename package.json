@@ -1,0 +1,17 @@
+{
+  "name": "lastraging",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared rules knowledge base for all agent runtimes (MCP server + keyword search).",
+  "bin": {
+    "lastraging-mcp": "mcp/server.mjs",
+    "lastraging-search": "scripts/search.mjs"
+  },
+  "scripts": {
+    "search": "node scripts/search.mjs",
+    "mcp": "node mcp/server.mjs",
+    "mcp:http": "node mcp/http.mjs",
+    "web": "node web/server.mjs"
+  }
+}

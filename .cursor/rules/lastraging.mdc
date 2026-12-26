@@ -1,0 +1,13 @@
+---
+description: Shared rules for LASTRAGING agents
+globs:
+alwaysApply: true
+---
+
+# LASTRAGING shared rules
+
+Before any work, read `AGENTS.md` and follow it.
+
+- Read `rules/index.md` for the list of rules.
+- Search related rules with `node scripts/search.mjs "<query>"`.
+- Do not edit rules unless the owner asks.
