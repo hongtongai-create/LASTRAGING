@@ -412,9 +412,182 @@ $('modelForm').addEventListener('submit', async (e) => {
   }
 });
 
-loadRules().catch((err) => {
-  listEl.innerHTML = `<div class="note">โหลดไม่ได้: ${err.message}</div>`;
+// --- Vault lock screen (6-digit PIN) ---
+const lockScreen = $('lockScreen');
+const safeEl = $('safe');
+const rollStrip = $('rollStrip');
+const dialRing = $('dialRing');
+const lampsEl = $('lockLamps');
+const lockTitle = $('lockTitle');
+const lockMsg = $('lockMsg');
+const lock = { mode: 'unlock', entered: '', first: '', busy: false };
+let ringAngle = 0;
+let rollTimer = null;
+let snapTimer = null;
+
+// Digits 0-9 twice so the wheel can spin one full turn and land on any digit.
+for (let i = 0; i < 20; i += 1) {
+  const s = document.createElement('span');
+  s.textContent = String(i % 10);
+  rollStrip.append(s);
+}
+
+function drawLamps() {
+  [...lampsEl.children].forEach((el, i) => el.classList.toggle('on', i < lock.entered.length));
+}
+
+// Roll the wheel to the pressed digit, then spring it back to 0.
+function rollDigit(d) {
+  clearTimeout(rollTimer);
+  clearTimeout(snapTimer);
+  rollStrip.style.transition = 'none';
+  rollStrip.style.setProperty('--pos', '0');
+  void rollStrip.offsetWidth;
+  rollStrip.classList.add('spinning');
+  rollStrip.style.transition = 'transform 280ms cubic-bezier(.15,.85,.3,1)';
+  rollStrip.style.setProperty('--pos', String(10 + d));
+  rollTimer = setTimeout(() => {
+    rollStrip.style.transition = 'transform 520ms cubic-bezier(.3,1.7,.45,1)';
+    rollStrip.style.setProperty('--pos', '0');
+    snapTimer = setTimeout(() => rollStrip.classList.remove('spinning'), 500);
+  }, 320);
+}
+
+function turnDial(deg, ms = 450) {
+  ringAngle += 90 + deg * 30;
+  dialRing.style.transition = `transform ${ms}ms cubic-bezier(.2,.9,.25,1)`;
+  dialRing.style.transform = `rotate(${ringAngle}deg)`;
+}
+
+function setLockUi() {
+  drawLamps();
+  if (lock.mode === 'setup' && !lock.first) {
+    lockTitle.textContent = 'ตั้งรหัสตู้เซฟ';
+    lockMsg.textContent = 'ครั้งแรก: ตั้งรหัสตัวเลข 6 หลักสำหรับเข้าแอป';
+  } else if (lock.mode === 'setup') {
+    lockTitle.textContent = 'ยืนยันรหัสอีกครั้ง';
+    lockMsg.textContent = 'ใส่รหัส 6 หลักเดิมอีกครั้ง';
+  } else {
+    lockTitle.textContent = 'ใส่รหัส 6 หลัก';
+    lockMsg.textContent = 'ใส่ครบ 6 ตัวแล้วจะเข้าแอปทันที';
+  }
+  lockMsg.classList.remove('error');
+}
+
+function pressDigit(d) {
+  if (lock.busy || lock.entered.length >= 6) return;
+  lockMsg.classList.remove('error');
+  lock.entered += d;
+  rollDigit(Number(d));
+  turnDial(Number(d));
+  drawLamps();
+  if (lock.entered.length === 6) {
+    lock.busy = true;
+    setTimeout(submitPin, 620); // let the last digit land, then check
+  }
+}
+
+function backspace() {
+  if (lock.busy || !lock.entered) return;
+  lock.entered = lock.entered.slice(0, -1);
+  drawLamps();
+}
+
+async function submitPin() {
+  const pin = lock.entered;
+  lockMsg.classList.remove('error');
+  // First pass of setup: remember it, ask for the same code again.
+  if (lock.mode === 'setup' && !lock.first) {
+    lock.first = pin;
+    lock.entered = '';
+    lock.busy = false;
+    setLockUi();
+    return;
+  }
+  lockMsg.textContent = lock.mode === 'setup' ? 'กำลังบันทึกรหัส…' : 'กำลังปลดล็อก…';
+  try {
+    if (lock.mode === 'setup') {
+      if (pin !== lock.first) {
+        lock.first = '';
+        throw new Error('รหัสไม่ตรงกัน เริ่มตั้งรหัสใหม่');
+      }
+      await api('/api/pin/setup', { method: 'POST', body: JSON.stringify({ pin }) });
+    } else {
+      await api('/api/pin/verify', { method: 'POST', body: JSON.stringify({ pin }) });
+    }
+    lock.busy = false;
+    openVault();
+  } catch (err) {
+    const msg = /failed to fetch|networkerror/i.test(err.message)
+      ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'
+      : err.message;
+    lock.entered = '';
+    lock.busy = false;
+    if (lock.mode === 'setup' && lock.first === '' && /ไม่ตรงกัน/.test(msg)) setLockUi();
+    drawLamps();
+    lockMsg.textContent = msg;
+    lockMsg.classList.add('error');
+    safeEl.classList.remove('shake');
+    void safeEl.offsetWidth;
+    safeEl.classList.add('shake');
+  }
+}
+
+function openVault() {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  lockMsg.textContent = 'ปลดล็อกแล้ว';
+  if (!reduced) {
+    lock.busy = true;
+    lockScreen.classList.add('unlocked');
+    rollStrip.style.transition = 'transform 900ms cubic-bezier(.2,.8,.2,1)';
+    rollStrip.style.setProperty('--pos', '20');
+    turnDial(36, 900);
+    ringAngle += 1080;
+    dialRing.style.transition = 'transform 950ms cubic-bezier(.2,.7,.2,1)';
+    dialRing.style.transform = `rotate(${ringAngle}deg)`;
+  }
+  const finish = () => {
+    lockScreen.hidden = true;
+    lockScreen.classList.remove('unlocked');
+    document.querySelector('.topbar').hidden = false;
+    document.querySelector('.layout').hidden = false;
+    loadRules().catch((err) => {
+      listEl.innerHTML = `<div class="note">โหลดไม่ได้: ${err.message}</div>`;
+    });
+  };
+  if (reduced) finish();
+  else setTimeout(finish, 1000);
+}
+
+$('keypad').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-key]');
+  if (!btn) return;
+  if (btn.dataset.key === 'del') backspace();
+  else pressDigit(btn.dataset.key);
 });
+
+document.addEventListener('keydown', (e) => {
+  if (lockScreen.hidden) return;
+  if (/^[0-9]$/.test(e.key)) {
+    e.preventDefault();
+    pressDigit(e.key);
+  } else if (e.key === 'Backspace') {
+    e.preventDefault();
+    backspace();
+  }
+});
+
+async function boot() {
+  try {
+    const { isSet } = await api('/api/pin');
+    lock.mode = isSet ? 'unlock' : 'setup';
+  } catch {
+    lock.mode = 'unlock';
+  }
+  setLockUi();
+}
+
+boot();
 
 // Installable app (PWA): cache the app shell when the page is served over HTTPS or localhost.
 if ('serviceWorker' in navigator) {

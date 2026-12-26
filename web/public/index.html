@@ -15,7 +15,38 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <header class="topbar">
+  <div id="lockScreen" class="lock">
+    <div class="lock-inner">
+      <div class="safe" id="safe">
+        <span class="rivet r1"></span><span class="rivet r2"></span><span class="rivet r3"></span><span class="rivet r4"></span>
+        <div class="dial">
+          <div class="dial-ring" id="dialRing"></div>
+          <div class="wheel-window">
+            <div class="wheel-strip" id="rollStrip" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+      <div class="lamps" id="lockLamps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h2 class="lock-title" id="lockTitle">ใส่รหัส 6 หลัก</h2>
+      <p class="lock-msg" id="lockMsg" aria-live="polite"></p>
+      <div class="keypad" id="keypad">
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <span></span>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="del" aria-label="ลบ">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar" hidden>
     <div class="brand">LASTRAGING <span>กฎกลางของทุก agent</span></div>
     <div class="topbar-actions">
       <button id="modelBtn">ตั้งค่าโมเดล</button>
@@ -24,7 +55,7 @@
     </div>
   </header>
 
-  <div class="layout">
+  <div class="layout" hidden>
     <aside class="sidebar">
       <input id="search" type="search" placeholder="ค้นหากฎ…" autocomplete="off">
       <div id="list" class="list"></div>

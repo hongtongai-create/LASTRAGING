@@ -13,6 +13,7 @@ import {
 } from '../lib/rules.mjs';
 import { importRules } from '../lib/import.mjs';
 import { publicSettings, saveSettings, listModels, testModel } from '../lib/model-settings.mjs';
+import { isPinSet, setupPin, verifyPin } from '../lib/pin.mjs';
 
 const publicDir = join(root, 'web', 'public');
 const port = Number(process.env.PORT) || 3000;
@@ -132,6 +133,20 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (parts[1] === 'pin') {
+    if (method === 'GET' && parts.length === 2) {
+      return sendJson(res, 200, { isSet: isPinSet() });
+    }
+    if (method === 'POST' && parts.length === 3 && parts[2] === 'setup') {
+      const body = await readBody(req);
+      return sendJson(res, 200, setupPin(body.pin));
+    }
+    if (method === 'POST' && parts.length === 3 && parts[2] === 'verify') {
+      const body = await readBody(req);
+      return sendJson(res, 200, verifyPin(body.pin));
+    }
+  }
+
   if (method === 'GET' && parts[1] === 'health') {
     return sendJson(res, 200, { ok: true });
   }
@@ -162,7 +177,7 @@ const server = createServer(async (req, res) => {
       serveStatic(req, res, url);
     }
   } catch (err) {
-    const status = /not found/i.test(err.message) ? 404 : 400;
+    const status = err.status || (/not found/i.test(err.message) ? 404 : 400);
     sendJson(res, status, { error: err.message || 'server error' });
   }
 });
