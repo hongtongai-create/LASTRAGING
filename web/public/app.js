@@ -6,8 +6,19 @@ async function api(path, options = {}) {
     headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(data.error || `HTTP ${res.status}`);
+    if (res.status === 401 && data.locked) {
+      err.locked = true;
+      relock();
+    }
+    throw err;
+  }
   return data;
+}
+
+function ruleId(file) {
+  return String(file || '').replace(/^rules\//, '').replace(/\.md$/, '');
 }
 
 // --- Small helpers ---
@@ -178,6 +189,7 @@ const newDialog = $('newDialog');
 let allRules = [];
 let current = null;
 let currentContent = '';
+let currentRefs = [];
 let dirty = false;
 let editing = false;
 let activeTag = '';
@@ -277,6 +289,11 @@ function ruleCard(rule, query = '') {
     d.textContent = `· ${thaiDate(rule.updated)}`;
     foot.append(d);
   }
+  if (rule.refCount) {
+    const r = document.createElement('span');
+    r.textContent = `· 📎 ${rule.refCount}`;
+    foot.append(r);
+  }
 
   card.append(top, h, p, foot);
   card.addEventListener('click', () => openRule(rule.file));
@@ -333,6 +350,7 @@ async function loadRules() {
 
 function showHome() {
   current = null;
+  currentRefs = [];
   editing = false;
   dirty = false;
   ruleView.hidden = true;
@@ -374,6 +392,9 @@ function renderRuleView() {
   saveBtn.hidden = !editing;
   cancelEditBtn.hidden = !editing;
   editBtn.hidden = editing;
+  refsSection.hidden = !current;
+  $('refsDir').textContent = current ? `rules/${ruleId(current)}/` : '';
+  renderRefs();
 }
 
 async function openRule(file, { edit = false } = {}) {
@@ -381,8 +402,10 @@ async function openRule(file, { edit = false } = {}) {
   if (!confirmLeave()) return;
   try {
     const data = await api(`/api/rules/${encodeURIComponent(file.replace(/^rules\//, ''))}`);
+    const { refs } = await api(`/api/rules/${encodeURIComponent(ruleId(file))}/refs`);
     current = file;
     currentContent = data.content;
+    currentRefs = refs;
     dirty = false;
     setStatus('');
     homeView.hidden = true;
@@ -419,7 +442,7 @@ async function saveRule() {
 
 async function deleteRule() {
   if (!current) return;
-  if (!confirm(`ลบ ${current} ถาวร?`)) return;
+  if (!confirm(`ลบ ${current}? (ยังกู้คืนได้จากปุ่ม “ประวัติ”)`)) return;
   try {
     await api(`/api/rules/${encodeURIComponent(current.replace(/^rules\//, ''))}`, { method: 'DELETE' });
     showHome();
@@ -428,6 +451,278 @@ async function deleteRule() {
     setStatus(err.message, true);
   }
 }
+
+// --- Reference files for the open rule ---
+const refsSection = $('refsSection');
+const refsList = $('refsList');
+const refDialog = $('refDialog');
+
+function fmtSize(n) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function refUrl(name) {
+  return `/api/rules/${encodeURIComponent(ruleId(current))}/refs/${encodeURIComponent(name)}`;
+}
+
+function renderRefs() {
+  refsList.innerHTML = '';
+  if (!currentRefs.length) {
+    const note = document.createElement('div');
+    note.className = 'refs-empty';
+    note.textContent = 'ยังไม่มีไฟล์อ้างอิง — กด “+ ข้อความ” หรือ “อัปโหลดไฟล์” เพื่อเพิ่มให้กฎนี้';
+    refsList.append(note);
+    return;
+  }
+  for (const ref of currentRefs) {
+    const row = document.createElement('div');
+    row.className = 'ref-row';
+    const info = document.createElement('div');
+    info.className = 'ref-info';
+    const a = document.createElement('a');
+    a.className = 'ref-name';
+    a.href = refUrl(ref.name);
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    a.textContent = ref.name;
+    const meta = document.createElement('span');
+    meta.className = 'ref-meta';
+    meta.textContent = `${fmtSize(ref.size)}${ref.text ? ' · แก้ไขได้' : ''}`;
+    info.append(a, meta);
+    const acts = document.createElement('div');
+    acts.className = 'ref-actions';
+    if (ref.text) {
+      const e = document.createElement('button');
+      e.type = 'button';
+      e.className = 'ghost';
+      e.textContent = 'แก้ไข';
+      e.addEventListener('click', () => openRefEditor(ref));
+      acts.append(e);
+    }
+    const d = document.createElement('button');
+    d.type = 'button';
+    d.className = 'ghost';
+    d.textContent = 'ลบ';
+    d.addEventListener('click', () => removeRef(ref.name));
+    acts.append(d);
+    row.append(info, acts);
+    refsList.append(row);
+  }
+}
+
+async function reloadRefs() {
+  if (!current) return;
+  const id = ruleId(current);
+  const { refs } = await api(`/api/rules/${encodeURIComponent(id)}/refs`);
+  if (!current || ruleId(current) !== id) return;
+  currentRefs = refs;
+  renderRefs();
+  const { rules } = await api('/api/rules');
+  allRules = rules;
+}
+
+async function openRefEditor(ref) {
+  refDialog.dataset.mode = ref ? 'edit' : 'new';
+  $('refDialogTitle').textContent = ref ? `แก้ไข ${ref.name}` : 'เพิ่มเอกสารอ้างอิง (ข้อความ)';
+  $('refNameWrap').hidden = Boolean(ref);
+  $('refName').value = ref ? ref.name : '';
+  $('refText').value = '';
+  if (ref) {
+    try {
+      const res = await fetch(refUrl(ref.name));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      $('refText').value = await res.text();
+    } catch (err) {
+      alert(`โหลดไฟล์ไม่ได้: ${err.message}`);
+      return;
+    }
+  }
+  refDialog.showModal();
+  if (!ref) $('refName').focus();
+  else $('refText').focus();
+}
+
+$('addRefTextBtn').addEventListener('click', () => openRefEditor(null));
+$('cancelRef').addEventListener('click', () => refDialog.close());
+
+$('refForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!current) return;
+  const mode = refDialog.dataset.mode || 'new';
+  const text = $('refText').value;
+  try {
+    if (mode === 'edit') {
+      await api(refUrl($('refName').value), { method: 'PUT', body: JSON.stringify({ content: text }) });
+    } else {
+      let name = $('refName').value.trim();
+      if (!name) {
+        alert('ใส่ชื่อไฟล์ก่อน');
+        return;
+      }
+      if (!/\.[a-z0-9]+$/i.test(name)) name += '.md';
+      const overwrite = currentRefs.some((r) => r.name === name);
+      if (overwrite && !confirm(`มีไฟล์ ${name} อยู่แล้ว เขียนทับ?`)) return;
+      await api(`/api/rules/${encodeURIComponent(ruleId(current))}/refs`, {
+        method: 'POST',
+        body: JSON.stringify({ name, content: text, overwrite }),
+      });
+    }
+    refDialog.close();
+    await reloadRefs();
+    setStatus('บันทึกเอกสารอ้างอิงแล้ว');
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+$('addRefFileBtn').addEventListener('click', () => {
+  $('refFileInput').value = '';
+  $('refFileInput').click();
+});
+
+$('refFileInput').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file || !current) return;
+  if (file.size > 2 * 1024 * 1024) {
+    alert('ไฟล์ใหญ่เกิน 2 MB');
+    return;
+  }
+  const overwrite = currentRefs.some((r) => r.name === file.name);
+  if (overwrite && !confirm(`มีไฟล์ ${file.name} อยู่แล้ว เขียนทับ?`)) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+    }
+    await api(`/api/rules/${encodeURIComponent(ruleId(current))}/refs`, {
+      method: 'POST',
+      body: JSON.stringify({ name: file.name, content: btoa(bin), encoding: 'base64', overwrite }),
+    });
+    await reloadRefs();
+    setStatus(`อัปโหลด ${file.name} แล้ว`);
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+async function removeRef(name) {
+  if (!current) return;
+  if (!confirm(`ลบ ${name}? (ยังกู้คืนได้จากประวัติ)`)) return;
+  try {
+    await api(refUrl(name), { method: 'DELETE' });
+    await reloadRefs();
+    setStatus(`ลบ ${name} แล้ว`);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// --- Rule history (backups) ---
+const backupDialog = $('backupDialog');
+const ACTION_TH = {
+  edit: 'แก้ไขกฎ',
+  delete: 'ลบกฎ',
+  import: 'นำเข้า',
+  'ref-add': 'เพิ่มเอกสารอ้างอิง',
+  'ref-edit': 'แก้เอกสารอ้างอิง',
+  'ref-delete': 'ลบเอกสารอ้างอิง',
+  'before-restore': 'ก่อนย้อนกลับ',
+};
+
+function fmtDateTime(iso) {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso || '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${thaiDate(iso)} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
+
+async function openBackups() {
+  const scope = current && !ruleView.hidden ? ruleId(current) : '';
+  const url = scope
+    ? `/api/rules/${encodeURIComponent(scope)}/backups`
+    : '/api/backups';
+  try {
+    const { backups } = await api(url);
+    $('backupTitle').textContent = scope ? `ประวัติของ ${scope}` : 'ประวัติทั้งหมด';
+    const list = $('backupList');
+    list.innerHTML = '';
+    if (!backups.length) {
+      const note = document.createElement('div');
+      note.className = 'refs-empty';
+      note.textContent = 'ยังไม่มีประวัติ — ระบบจะสำรองอัตโนมัติเมื่อมีการแก้ไขหรือลบ';
+      list.append(note);
+    }
+    for (const b of backups.slice(0, 100)) {
+      const row = document.createElement('div');
+      row.className = 'backup-row';
+      const main = document.createElement('div');
+      main.className = 'b-main';
+      const id = document.createElement('div');
+      id.className = 'b-id';
+      id.textContent = b.ruleId + (b.hasRule ? '' : ' (ไม่มีไฟล์กฎ)');
+      const meta = document.createElement('div');
+      meta.className = 'b-meta';
+      meta.textContent = `${fmtDateTime(b.time)} · ${ACTION_TH[b.action] || b.action}${b.refs ? ` · เอกสารอ้างอิง ${b.refs} ไฟล์` : ''}`;
+      main.append(id, meta);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ghost';
+      btn.textContent = 'ย้อนกลับ';
+      btn.addEventListener('click', () => restoreBackup(b));
+      row.append(main, btn);
+      list.append(row);
+    }
+    backupDialog.showModal();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function restoreBackup(b) {
+  const when = fmtDateTime(b.time);
+  if (!confirm(`ย้อนกฎ ${b.ruleId} ไปที่ ${when}?\nข้อมูลปัจจุบันจะถูกสำรองไว้ก่อน`)) return;
+  try {
+    await api(`/api/rules/${encodeURIComponent(b.ruleId)}/backups/${encodeURIComponent(b.backupId)}/restore`, {
+      method: 'POST',
+    });
+    backupDialog.close();
+    dirty = false;
+    editing = false;
+    const { rules } = await api('/api/rules');
+    allRules = rules;
+    renderStats();
+    renderChips();
+    if (current && ruleId(current) === b.ruleId) {
+      await reloadCurrent();
+    } else if (current) {
+      renderRuleView();
+    } else {
+      refreshList();
+    }
+    setStatus(`ย้อนกลับ ${b.ruleId} ไปที่ ${when} แล้ว`);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function reloadCurrent() {
+  if (!current) return;
+  const file = current;
+  const data = await api(`/api/rules/${encodeURIComponent(file.replace(/^rules\//, ''))}`);
+  const { refs } = await api(`/api/rules/${encodeURIComponent(ruleId(file))}/refs`);
+  if (current !== file) return;
+  currentContent = data.content;
+  currentRefs = refs;
+  renderRuleView();
+}
+
+$('historyBtn').addEventListener('click', openBackups);
+$('closeBackups').addEventListener('click', () => backupDialog.close());
 
 searchEl.addEventListener('input', () => {
   clearTimeout(searchTimer);
@@ -830,6 +1125,20 @@ async function submitPin() {
     void safeEl.offsetWidth;
     safeEl.classList.add('shake');
   }
+}
+
+function relock() {
+  if (!lockScreen.hidden) return;
+  lock.mode = 'unlock';
+  lock.entered = '';
+  lock.first = '';
+  lock.busy = false;
+  lockScreen.classList.remove('unlocked');
+  lockScreen.hidden = false;
+  document.querySelector('.topbar').hidden = true;
+  $('appMain').hidden = true;
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  setLockUi();
 }
 
 function openVault() {

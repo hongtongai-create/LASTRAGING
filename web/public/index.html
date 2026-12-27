@@ -57,6 +57,10 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button id="historyBtn" class="ghost">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 8v4l3 2"/></svg>
+        ประวัติ
+      </button>
       <button id="modelBtn" class="ghost">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
         ตั้งค่าโมเดล
@@ -97,6 +101,20 @@
         <div id="ruleFile" class="rule-file"></div>
       </div>
       <div id="status" class="status"></div>
+      <section class="refs" id="refsSection" hidden>
+        <div class="refs-head">
+          <div>
+            <h2>เอกสารอ้างอิง</h2>
+            <div class="refs-dir" id="refsDir"></div>
+          </div>
+          <div class="refs-actions">
+            <button type="button" id="addRefTextBtn" class="ghost">+ ข้อความ</button>
+            <button type="button" id="addRefFileBtn" class="ghost">อัปโหลดไฟล์</button>
+            <input id="refFileInput" type="file" hidden>
+          </div>
+        </div>
+        <div id="refsList" class="refs-list"></div>
+      </section>
       <article id="rulePreview" class="preview"></article>
       <textarea id="content" spellcheck="false" hidden></textarea>
     </section>
@@ -118,13 +136,13 @@
 
   <dialog id="importDialog">
     <form id="importForm" method="dialog">
-      <h2>นำเข้ากฎ的生活方式หลัก</h2>
+      <h2>นำเข้ากฎ</h2>
       <p class="hint">เลือกไฟล์ Markdown หรือวางข้อความที่ print/คัดลอกมา. ระบบจะแยกเป็นกฎตามหัวข้อให้.</p>
       <label>ไฟล์ .md / .txt (ไม่บังคับ)
         <input id="importFileInput" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
       </label>
       <label>หรือวางข้อความ
-        <textarea id="importText" rows="8" placeholder="# กฎ的生活方式หลัก&#10;## ภาษา&#10;- ตอบเป็นภาษาไทย&#10;## การทำงาน&#10;- ..."></textarea>
+        <textarea id="importText" rows="8" placeholder="# กฎ的生活方式&#10;## ภาษา&#10;- ตอบเป็นภาษาไทย&#10;## การทำงาน&#10;- ..."></textarea>
       </label>
       <label>แยกกฎอย่างไร
         <select id="importSplit">
@@ -173,6 +191,27 @@
         <button type="submit" class="primary">บันทึก</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="refDialog">
+    <form id="refForm" method="dialog">
+      <h2 id="refDialogTitle">เอกสารอ้างอิง</h2>
+      <label id="refNameWrap">ชื่อไฟล์<input id="refName" placeholder="REFERENCE.md" autocomplete="off"></label>
+      <label>เนื้อหา<textarea id="refText" rows="14" spellcheck="false"></textarea></label>
+      <div class="dialog-actions">
+        <button type="button" id="cancelRef">ยกเลิก</button>
+        <button type="submit" class="primary">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="backupDialog">
+    <h2 id="backupTitle">ประวัติการแก้ไข</h2>
+    <p class="hint">ระบบสำรองกฎและเอกสารอ้างอิงทุกครั้งก่อนแก้หรือลบ — เลือกชุดที่ต้องการแล้วกด “ย้อนกลับ”</p>
+    <div id="backupList" class="backup-list"></div>
+    <div class="dialog-actions">
+      <button type="button" id="closeBackups">ปิด</button>
+    </div>
   </dialog>
 
   <script src="/app.js"></script>

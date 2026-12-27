@@ -10,10 +10,25 @@ import {
   createRule,
   updateRule,
   deleteRule,
+  listRuleRefs,
+  readRuleRef,
+  saveRuleRef,
+  deleteRuleRef,
+  getBackups,
+  restoreRuleBackup,
 } from '../lib/rules.mjs';
+import { refContentType } from '../lib/refs.mjs';
 import { importRules } from '../lib/import.mjs';
 import { publicSettings, saveSettings, listModels, testModel } from '../lib/model-settings.mjs';
-import { isPinSet, setupPin, verifyPin } from '../lib/pin.mjs';
+import {
+  isPinSet,
+  setupPin,
+  verifyPin,
+  createSession,
+  hasSession,
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+} from '../lib/pin.mjs';
 
 const publicDir = join(root, 'web', 'public');
 const port = Number(process.env.PORT) || 3000;
@@ -28,18 +43,45 @@ const TYPES = {
   '.svg': 'image/svg+xml',
 };
 
+// API routes that work before the PIN is entered.
+const PUBLIC_API = new Set(['/api/pin', '/api/pin/setup', '/api/pin/verify', '/api/health']);
+
 function sendJson(res, status, data) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
 }
 
-function readBody(req) {
+function cookieValue(req, name) {
+  const raw = req.headers.cookie || '';
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    if (part.slice(0, i).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(i + 1).trim());
+      } catch {
+        return '';
+      }
+    }
+  }
+  return '';
+}
+
+function setSessionCookie(res) {
+  const token = createSession();
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_MAX_AGE}`,
+  );
+}
+
+function readBody(req, limit = 4 * 1024 * 1024) {
   return new Promise((resolveBody, reject) => {
     let size = 0;
     const chunks = [];
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > 2 * 1024 * 1024) {
+      if (size > limit) {
         reject(new Error('body too large'));
         req.destroy();
         return;
@@ -71,6 +113,67 @@ async function handleApi(req, res, url) {
     const body = await readBody(req);
     const rule = createRule(body);
     return sendJson(res, 201, { rule, content: readRule(rule.file) });
+  }
+
+  // /api/rules/:id/refs  and  /api/rules/:id/refs/:name
+  if (parts[1] === 'rules' && parts[3] === 'refs') {
+    const id = decodeURIComponent(parts[2]);
+    if (parts.length === 4) {
+      if (method === 'GET') {
+        return sendJson(res, 200, { refs: listRuleRefs(id) });
+      }
+      if (method === 'POST') {
+        const body = await readBody(req);
+        const hasName = typeof body.name === 'string' && body.name.trim();
+        if (!hasName) return sendJson(res, 400, { error: 'ต้องระบุชื่อไฟล์' });
+        const data =
+          body.encoding === 'base64'
+            ? Buffer.from(String(body.content || ''), 'base64')
+            : Buffer.from(String(body.content ?? ''), 'utf8');
+        const ref = saveRuleRef(id, body.name, data, { overwrite: Boolean(body.overwrite) });
+        return sendJson(res, 201, { ref });
+      }
+    }
+    if (parts.length === 5) {
+      const name = decodeURIComponent(parts[4]);
+      if (method === 'GET') {
+        const { data } = readRuleRef(id, name);
+        res.writeHead(200, {
+          'Content-Type': refContentType(name),
+          'Content-Length': data.length,
+          'Cache-Control': 'no-store',
+        });
+        return res.end(data);
+      }
+      if (method === 'PUT') {
+        const body = await readBody(req);
+        if (typeof body.content !== 'string') {
+          return sendJson(res, 400, { error: 'content is required' });
+        }
+        const ref = saveRuleRef(id, name, Buffer.from(body.content, 'utf8'), { overwrite: true });
+        return sendJson(res, 200, { ref });
+      }
+      if (method === 'DELETE') {
+        deleteRuleRef(id, name);
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+  }
+
+  // /api/rules/:id/backups  and  /api/rules/:id/backups/:backupId/restore
+  if (parts[1] === 'rules' && parts[3] === 'backups') {
+    const id = decodeURIComponent(parts[2]);
+    if (method === 'GET' && parts.length === 4) {
+      return sendJson(res, 200, { backups: getBackups(id) });
+    }
+    if (method === 'POST' && parts.length === 6 && parts[5] === 'restore') {
+      const backupId = decodeURIComponent(parts[4]);
+      return sendJson(res, 200, restoreRuleBackup(id, backupId));
+    }
+  }
+
+  if (method === 'GET' && parts[1] === 'backups' && parts.length === 2) {
+    return sendJson(res, 200, { backups: getBackups() });
   }
 
   if (parts[1] === 'rules' && parts.length === 3) {
@@ -135,15 +238,22 @@ async function handleApi(req, res, url) {
 
   if (parts[1] === 'pin') {
     if (method === 'GET' && parts.length === 2) {
-      return sendJson(res, 200, { isSet: isPinSet() });
+      return sendJson(res, 200, {
+        isSet: isPinSet(),
+        unlocked: hasSession(cookieValue(req, SESSION_COOKIE)),
+      });
     }
     if (method === 'POST' && parts.length === 3 && parts[2] === 'setup') {
       const body = await readBody(req);
-      return sendJson(res, 200, setupPin(body.pin));
+      setupPin(body.pin);
+      setSessionCookie(res);
+      return sendJson(res, 200, { isSet: true });
     }
     if (method === 'POST' && parts.length === 3 && parts[2] === 'verify') {
       const body = await readBody(req);
-      return sendJson(res, 200, verifyPin(body.pin));
+      verifyPin(body.pin);
+      setSessionCookie(res);
+      return sendJson(res, 200, { ok: true });
     }
   }
 
@@ -172,6 +282,9 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
     if (url.pathname.startsWith('/api/')) {
+      if (!PUBLIC_API.has(url.pathname) && !hasSession(cookieValue(req, SESSION_COOKIE))) {
+        return sendJson(res, 401, { error: 'ต้องใส่รหัสก่อนใช้งาน', locked: true });
+      }
       await handleApi(req, res, url);
     } else {
       serveStatic(req, res, url);

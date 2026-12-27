@@ -236,6 +236,56 @@ textarea {
 }
 textarea:focus { outline: 3px solid rgba(59, 130, 246, 0.25); border-color: #93b4fb; }
 
+/* --- Reference files --- */
+.refs {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  padding: 16px 20px;
+  box-shadow: 0 8px 24px rgba(15, 27, 53, 0.06);
+}
+.refs-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.refs h2 { margin: 0; font-size: 16px; color: #14213d; }
+.refs-dir { font: 12px ui-monospace, Menlo, Consolas, monospace; color: #64748b; margin-top: 3px; }
+.refs-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.refs-actions button { border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+.refs-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.refs-empty { font-size: 13px; color: #64748b; padding: 4px 0; }
+.ref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #f7f9fc;
+  border: 1px solid #e6ecf5;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.ref-info { display: flex; flex-direction: column; min-width: 0; }
+.ref-name { font-weight: 600; color: #1d4ed8; text-decoration: none; overflow-wrap: anywhere; }
+.ref-name:hover { text-decoration: underline; }
+.ref-meta { font-size: 12px; color: #64748b; }
+.ref-actions { display: flex; gap: 6px; flex: none; }
+.ref-actions button { padding: 5px 10px; font-size: 12.5px; border-radius: 999px; }
+
+/* --- History (backups) --- */
+.backup-list { display: flex; flex-direction: column; gap: 8px; }
+.backup-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: #f7f9fc;
+  border: 1px solid #e6ecf5;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.backup-row .b-main { min-width: 0; }
+.backup-row .b-id { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 600; color: #14213d; }
+.backup-row .b-meta { font-size: 12px; color: #64748b; }
+.backup-row button { padding: 5px 10px; font-size: 12.5px; border-radius: 999px; }
+
 /* --- Dialogs --- */
 dialog {
   border: none;
@@ -432,6 +482,7 @@ dialog input { font: inherit; padding: 8px 10px; border: 1px solid #c9d2de; bord
   .rule-hero { padding: 16px; border-radius: 16px; }
   .rule-hero h1 { font-size: 21px; }
   .preview { padding: 18px 16px; border-radius: 16px; }
+  .refs { padding: 14px; border-radius: 16px; }
   textarea { min-height: 55vh; padding: 12px; font-size: 13px; }
   .search-box input { font-size: 16px; }
   dialog { padding: 16px; width: min(560px, 96vw); }
