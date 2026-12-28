@@ -57,6 +57,10 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button id="rawBtn" class="ghost">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 8h16v11H4zM3 4h18v4H3zM9 12h6"/></svg>
+        คลังดิบ
+      </button>
       <button id="historyBtn" class="ghost">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 8v4l3 2"/></svg>
         ประวัติ
@@ -212,6 +216,62 @@
     <div class="dialog-actions">
       <button type="button" id="closeBackups">ปิด</button>
     </div>
+  </dialog>
+
+  <dialog id="rawDialog" class="wide">
+    <div class="raw-head">
+      <div>
+        <h2>คลังดิบ</h2>
+        <div class="raw-sub" id="rawInfo"></div>
+      </div>
+      <div class="raw-head-actions">
+        <button type="button" id="storageBtn" class="ghost">ที่เก็บข้อมูล</button>
+        <button type="button" id="deleteAllRaw" class="danger">ลบทั้งหมด</button>
+      </div>
+    </div>
+    <div id="rawList" class="raw-list"></div>
+    <div id="rawDetail" hidden>
+      <div class="raw-detail-bar">
+        <button type="button" id="rawBack" class="ghost">← รายการ</button>
+        <button type="button" id="rawDeleteOne" class="danger">ลบงานนี้</button>
+      </div>
+      <div id="rawDetailMeta" class="raw-meta"></div>
+      <div id="rawDetailBody" class="raw-detail-body"></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="closeRaw">ปิด</button>
+    </div>
+  </dialog>
+
+  <dialog id="storageDialog">
+    <form id="storageForm" method="dialog">
+      <h2>ที่เก็บคลังดิบ</h2>
+      <p class="hint">เลือกว่าจะเก็บงานไว้ในเครื่องนี้ หรือ Google Drive. ข้อมูลลับถูกลบก่อนบันทึกทุกครั้ง.</p>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="loc" value="local"> ในเครื่อง (local)</label>
+        <label><input type="radio" name="loc" value="gdrive"> Google Drive</label>
+      </div>
+      <p class="hint" id="localInfo"></p>
+      <div id="gdriveFields" hidden>
+        <label>Google Drive Folder ID (หรือ URL ของโฟลเดอร์)
+          <input id="gdriveFolder" autocomplete="off" placeholder="https://drive.google.com/drive/folders/...">
+        </label>
+        <label>Service account JSON
+          <input id="gdriveKeyFile" type="file" accept=".json,application/json">
+        </label>
+        <label>หรือวาง JSON
+          <textarea id="gdriveKey" rows="5" spellcheck="false" placeholder='{"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."}'></textarea>
+          <span id="gdriveKeyHint" class="hint"></span>
+        </label>
+        <p class="hint">สร้าง service account ใน Google Cloud, เปิด Drive API, โหลดคีย์ JSON, แล้วแชร์โฟลเดอร์ Drive ให้อีเมลของ service account (สิทธิ์ Editor).</p>
+      </div>
+      <div id="storageStatus" class="status"></div>
+      <div class="dialog-actions">
+        <button type="button" id="storageTest">ทดสอบ</button>
+        <button type="button" id="cancelStorage">ยกเลิก</button>
+        <button type="submit" class="primary">บันทึก</button>
+      </div>
+    </form>
   </dialog>
 
   <script src="/app.js"></script>

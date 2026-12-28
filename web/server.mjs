@@ -20,6 +20,8 @@ import {
 import { refContentType } from '../lib/refs.mjs';
 import { importRules } from '../lib/import.mjs';
 import { publicSettings, saveSettings, listModels, testModel } from '../lib/model-settings.mjs';
+import { saveJob, listJobs, getJob, deleteJob, deleteAllJobs, purgeExpired, rawInfo } from '../lib/raw.mjs';
+import { publicStorage, saveStorage, testStorage } from '../lib/storage.mjs';
 import {
   isPinSet,
   setupPin,
@@ -257,6 +259,46 @@ async function handleApi(req, res, url) {
     }
   }
 
+  // /api/raw/jobs  and  /api/raw/jobs/:id
+  if (parts[1] === 'raw' && parts[2] === 'jobs') {
+    if (parts.length === 3) {
+      if (method === 'GET') {
+        return sendJson(res, 200, { jobs: await listJobs(), info: rawInfo() });
+      }
+      if (method === 'POST') {
+        const body = await readBody(req);
+        const job = await saveJob(body);
+        return sendJson(res, 201, { job });
+      }
+      if (method === 'DELETE') {
+        const result = await deleteAllJobs();
+        return sendJson(res, 200, { ok: true, ...result });
+      }
+    }
+    if (parts.length === 4) {
+      const id = decodeURIComponent(parts[3]);
+      if (method === 'GET') return sendJson(res, 200, await getJob(id));
+      if (method === 'DELETE') {
+        await deleteJob(id);
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+  }
+
+  if (parts[1] === 'settings' && parts[2] === 'storage') {
+    if (method === 'GET' && parts.length === 3) {
+      return sendJson(res, 200, publicStorage());
+    }
+    if (method === 'PUT' && parts.length === 3) {
+      const body = await readBody(req);
+      return sendJson(res, 200, saveStorage(body));
+    }
+    if (method === 'POST' && parts.length === 4 && parts[3] === 'test') {
+      const body = await readBody(req);
+      return sendJson(res, 200, await testStorage(body));
+    }
+  }
+
   if (method === 'GET' && parts[1] === 'health') {
     return sendJson(res, 200, { ok: true });
   }
@@ -298,3 +340,15 @@ const server = createServer(async (req, res) => {
 server.listen(port, host, () => {
   console.log(`LASTRAGING UI: http://localhost:${port}`);
 });
+
+// Delete old raw jobs at start and once a day.
+async function runPurge() {
+  try {
+    const { removed } = await purgeExpired();
+    if (removed) console.log(`คลังดิบ: ลบงานเก่า ${removed} งาน`);
+  } catch (err) {
+    console.error(`คลังดิบ: ลบงานเก่าไม่สำเร็จ — ${err.message}`);
+  }
+}
+runPurge();
+setInterval(runPurge, 24 * 60 * 60 * 1000).unref();

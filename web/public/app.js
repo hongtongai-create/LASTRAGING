@@ -1006,6 +1006,290 @@ $('modelForm').addEventListener('submit', async (e) => {
   }
 });
 
+// --- Raw job store (คลังดิบ) ---
+const rawDialog = $('rawDialog');
+const storageDialog = $('storageDialog');
+const RAW_STATUS_TH = { done: 'สำเร็จ', failed: 'ล้มเหลว', partial: 'บางส่วน', open: 'ยังไม่จบ' };
+const EVENT_TH = { think: 'คิด', command: 'คำสั่ง', edit: 'แก้ไฟล์', error: 'error', note: 'บันทึก', result: 'ผลลัพธ์' };
+let rawJobs = [];
+let rawCurrentId = '';
+let rawInfo = { days: 30, location: 'local' };
+
+function locationLabel(loc) {
+  return loc === 'gdrive' ? 'Google Drive' : 'ในเครื่อง (config/raw/)';
+}
+
+function renderRawInfo() {
+  $('rawInfo').textContent = `เก็บ ${rawInfo.days || 30} วัน · ที่เก็บ: ${locationLabel(rawInfo.location)}`;
+}
+
+function renderRawList() {
+  const list = $('rawList');
+  list.innerHTML = '';
+  if (!rawJobs.length) {
+    const note = document.createElement('div');
+    note.className = 'refs-empty';
+    note.textContent = 'ยังไม่มีงานในคลังดิบ — agent บันทึกได้ด้วย tool save_job หรือ POST /api/raw/jobs';
+    list.append(note);
+    return;
+  }
+  for (const job of rawJobs) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'raw-row';
+    const main = document.createElement('div');
+    main.className = 'r-main';
+    const task = document.createElement('div');
+    task.className = 'r-task';
+    task.textContent = job.task || job.id;
+    const meta = document.createElement('div');
+    meta.className = 'r-meta';
+    const bits = [
+      fmtDateTime(job.createdAt),
+      job.runtime || '',
+      job.model || '',
+      RAW_STATUS_TH[job.status] || job.status || '',
+      job.eventCount != null ? `${job.eventCount} เหตุการณ์` : '',
+      job.bytes != null ? fmtSize(job.bytes) : '',
+    ].filter(Boolean);
+    meta.textContent = bits.join(' · ');
+    main.append(task, meta);
+    row.append(main);
+    row.addEventListener('click', () => openRawJob(job.id));
+    list.append(row);
+  }
+}
+
+async function reloadRawList() {
+  $('rawDetail').hidden = true;
+  $('rawList').hidden = false;
+  rawCurrentId = '';
+  const data = await api('/api/raw/jobs');
+  rawJobs = data.jobs || [];
+  rawInfo = data.info || rawInfo;
+  renderRawInfo();
+  renderRawList();
+}
+
+async function openRaw() {
+  rawDialog.showModal();
+  $('rawList').innerHTML = '<div class="refs-empty">กำลังโหลด…</div>';
+  try {
+    await reloadRawList();
+  } catch (err) {
+    $('rawList').innerHTML = '';
+    const note = document.createElement('div');
+    note.className = 'refs-empty';
+    note.textContent = `โหลดไม่ได้: ${err.message}`;
+    $('rawList').append(note);
+  }
+}
+
+function renderRawDetail(data) {
+  const m = data.meta || {};
+  const meta = $('rawDetailMeta');
+  meta.innerHTML = '';
+  const addChip = (text, cls = '') => {
+    if (!text) return;
+    const c = document.createElement('span');
+    c.className = `raw-chip ${cls}`.trim();
+    c.textContent = text;
+    meta.append(c);
+  };
+  addChip(RAW_STATUS_TH[m.status] || m.status || '', `st-${m.status || 'done'}`);
+  addChip(fmtDateTime(m.createdAt));
+  addChip(m.runtime);
+  addChip(m.model);
+  addChip(m.project);
+  addChip(m.language);
+  addChip(m.storage === 'gdrive' ? 'Google Drive' : 'ในเครื่อง');
+  if (m.expiresAt) addChip(`หมดอายุ ${thaiDate(m.expiresAt)}`);
+  for (const r of m.rulesUsed || []) addChip(`กฎ: ${r}`);
+  for (const t of m.tags || []) addChip(`#${t}`);
+  if (m.truncated) addChip('ข้อมูลบางส่วนถูกตัด', 'warn');
+
+  const body = $('rawDetailBody');
+  body.innerHTML = '';
+  const events = data.events || [];
+  const evHead = document.createElement('h3');
+  evHead.textContent = `เหตุการณ์ (${events.length})`;
+  body.append(evHead);
+  if (!events.length) {
+    const note = document.createElement('div');
+    note.className = 'refs-empty';
+    note.textContent = 'ไม่มีเหตุการณ์';
+    body.append(note);
+  }
+  for (const ev of events.slice(0, 400)) {
+    const box = document.createElement('div');
+    box.className = `ev ev-${ev.type || 'note'}`;
+    const head = document.createElement('div');
+    head.className = 'ev-head';
+    const type = document.createElement('span');
+    type.className = 'ev-type';
+    type.textContent = EVENT_TH[ev.type] || ev.type || 'บันทึก';
+    head.append(type);
+    if (ev.path) {
+      const p = document.createElement('span');
+      p.className = 'ev-path';
+      p.textContent = ev.path;
+      head.append(p);
+    }
+    box.append(head);
+    if (ev.text) {
+      const t = document.createElement('div');
+      t.className = 'ev-text';
+      t.textContent = ev.text;
+      box.append(t);
+    }
+    if (ev.output) {
+      const pre = document.createElement('pre');
+      pre.textContent = ev.output;
+      box.append(pre);
+    }
+    body.append(box);
+  }
+  if (data.diff && data.diff.trim()) {
+    const det = document.createElement('details');
+    det.className = 'ev-diff';
+    const sum = document.createElement('summary');
+    sum.textContent = 'diff ของไฟล์ที่แก้';
+    const pre = document.createElement('pre');
+    pre.textContent = data.diff;
+    det.append(sum, pre);
+    body.append(det);
+  }
+  if (data.markdown) {
+    const det = document.createElement('details');
+    det.className = 'ev-diff';
+    const sum = document.createElement('summary');
+    sum.textContent = 'job.md (งานเต็ม)';
+    const pre = document.createElement('pre');
+    pre.textContent = data.markdown;
+    det.append(sum, pre);
+    body.append(det);
+  }
+}
+
+async function openRawJob(id) {
+  try {
+    const data = await api(`/api/raw/jobs/${encodeURIComponent(id)}`);
+    rawCurrentId = id;
+    $('rawList').hidden = true;
+    $('rawDetail').hidden = false;
+    renderRawDetail(data);
+    rawDialog.scrollTop = 0;
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+$('rawBtn').addEventListener('click', openRaw);
+$('closeRaw').addEventListener('click', () => rawDialog.close());
+$('rawBack').addEventListener('click', () => reloadRawList().catch((err) => alert(err.message)));
+
+$('rawDeleteOne').addEventListener('click', async () => {
+  if (!rawCurrentId) return;
+  if (!confirm(`ลบงาน ${rawCurrentId}? (ลบถาวร)`)) return;
+  try {
+    await api(`/api/raw/jobs/${encodeURIComponent(rawCurrentId)}`, { method: 'DELETE' });
+    await reloadRawList();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+$('deleteAllRaw').addEventListener('click', async () => {
+  if (!confirm('ลบงานทั้งหมดในคลังดิบ? (ลบถาวร ไม่สามารถกู้คืนได้)')) return;
+  try {
+    await api('/api/raw/jobs', { method: 'DELETE' });
+    await reloadRawList();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+// --- Storage location for the raw store (local / Google Drive) ---
+function currentLoc() {
+  const el = document.querySelector('input[name="loc"]:checked');
+  return el ? el.value : 'local';
+}
+
+function setStorageStatus(text, isError = false) {
+  const el = $('storageStatus');
+  el.textContent = text;
+  el.className = isError ? 'status error' : 'status';
+}
+
+function syncStorageFields() {
+  const loc = currentLoc();
+  $('gdriveFields').hidden = loc !== 'gdrive';
+  $('localInfo').textContent = loc === 'local' ? 'เก็บที่ config/raw/ บนเครื่องนี้ (ไม่อยู่ใน git)' : '';
+}
+
+async function openStorage() {
+  try {
+    const s = await api('/api/settings/storage');
+    for (const r of document.querySelectorAll('input[name="loc"]')) r.checked = r.value === s.location;
+    $('gdriveFolder').value = s.gdrive.folderId || '';
+    $('gdriveKey').value = '';
+    $('gdriveKeyFile').value = '';
+    $('gdriveKeyHint').textContent = s.gdrive.hasKey
+      ? `บันทึกคีย์ไว้แล้ว (${s.gdrive.clientEmail}) — เว้นว่างเพื่อใช้คีย์เดิม และแชร์โฟลเดอร์ให้อีเมลนี้`
+      : 'ยังไม่ได้บันทึกคีย์';
+    setStorageStatus('');
+    syncStorageFields();
+    storageDialog.showModal();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function storagePayload() {
+  const payload = { location: currentLoc(), folderId: $('gdriveFolder').value.trim() };
+  const key = $('gdriveKey').value.trim();
+  if (key) payload.serviceAccount = key;
+  return payload;
+}
+
+$('storageBtn').addEventListener('click', openStorage);
+$('cancelStorage').addEventListener('click', () => storageDialog.close());
+for (const r of document.querySelectorAll('input[name="loc"]')) r.addEventListener('change', syncStorageFields);
+
+$('gdriveKeyFile').addEventListener('change', async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  $('gdriveKey').value = await file.text();
+});
+
+$('storageTest').addEventListener('click', async () => {
+  const btn = $('storageTest');
+  btn.disabled = true;
+  setStorageStatus('กำลังทดสอบ…');
+  try {
+    const r = await api('/api/settings/storage/test', { method: 'POST', body: JSON.stringify(storagePayload()) });
+    setStorageStatus(`ทดสอบผ่าน: ${r.detail}`);
+  } catch (err) {
+    setStorageStatus(`ทดสอบไม่ผ่าน: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('storageForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try {
+    const saved = await api('/api/settings/storage', { method: 'PUT', body: JSON.stringify(storagePayload()) });
+    storageDialog.close();
+    $('gdriveKey').value = '';
+    await reloadRawList();
+    rawInfo = { ...rawInfo, location: saved.location };
+    renderRawInfo();
+  } catch (err) {
+    setStorageStatus(err.message, true);
+  }
+});
+
 // --- Vault lock screen (6-digit PIN) ---
 const lockScreen = $('lockScreen');
 const safeEl = $('safe');

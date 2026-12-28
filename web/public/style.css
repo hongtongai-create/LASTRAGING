@@ -307,6 +307,83 @@ dialog label { display: flex; flex-direction: column; gap: 4px; font-size: 13px;
 dialog input { font: inherit; padding: 8px 10px; border: 1px solid #c9d2de; border-radius: 10px; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
+/* --- Raw job store (คลังดิบ) --- */
+dialog.wide { width: min(880px, 96vw); }
+.raw-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.raw-head h2 { margin: 0 0 4px; }
+.raw-sub { font-size: 12.5px; color: #64748b; }
+.raw-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.raw-head-actions button { padding: 6px 12px; font-size: 13px; border-radius: 999px; }
+.raw-list { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.raw-row {
+  display: flex;
+  text-align: left;
+  justify-content: space-between;
+  gap: 10px;
+  background: #f7f9fc;
+  border: 1px solid #e6ecf5;
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.raw-row:hover { background: #eef4fd; border-color: #bfd3f8; }
+.raw-row .r-main { min-width: 0; }
+.raw-row .r-task { font-weight: 600; color: #14213d; overflow-wrap: anywhere; }
+.raw-row .r-meta { font-size: 12px; color: #64748b; margin-top: 2px; }
+.raw-detail-bar { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.raw-detail-bar button { padding: 6px 12px; font-size: 13px; border-radius: 999px; }
+.raw-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.raw-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #334155;
+  border: 1px solid #dbe3ee;
+}
+.raw-chip.st-done { background: #e7f7ec; color: #166534; border-color: #bfe5cb; }
+.raw-chip.st-failed { background: #fdecea; color: #b42318; border-color: #f1c2bd; }
+.raw-chip.st-partial, .raw-chip.warn { background: #fff6e5; color: #92400e; border-color: #f5d9a8; }
+.raw-detail-body { margin-top: 6px; }
+.raw-detail-body h3 { font-size: 14px; color: #14213d; margin: 14px 0 8px; }
+.ev { background: #f7f9fc; border: 1px solid #e6ecf5; border-radius: 10px; padding: 8px 10px; margin-bottom: 6px; }
+.ev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 3px; }
+.ev-type { font-size: 11.5px; font-weight: 700; color: #1d4ed8; background: #e4edff; border-radius: 6px; padding: 2px 7px; }
+.ev-error .ev-type { color: #b42318; background: #fdecea; }
+.ev-think .ev-type { color: #6b21a8; background: #f3e8ff; }
+.ev-result .ev-type { color: #166534; background: #e7f7ec; }
+.ev-path { font: 12px ui-monospace, Menlo, Consolas, monospace; color: #475569; overflow-wrap: anywhere; }
+.ev-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; color: #263142; }
+.ev pre, .ev-diff pre {
+  margin: 6px 0 0;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-x: auto;
+  max-height: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ev-diff { margin-top: 10px; }
+.ev-diff summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #1d4ed8; padding: 4px 0; }
+.seg { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.seg label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #c9d2de;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #1c2430;
+}
+.seg input { margin: 0; }
+#gdriveKeyFile { padding: 6px; }
+
 /* --- Vault lock screen (6-digit PIN) --- */
 .lock {
   position: fixed;
@@ -486,6 +563,8 @@ dialog input { font: inherit; padding: 8px 10px; border: 1px solid #c9d2de; bord
   textarea { min-height: 55vh; padding: 12px; font-size: 13px; }
   .search-box input { font-size: 16px; }
   dialog { padding: 16px; width: min(560px, 96vw); }
+  .raw-row { padding: 8px 10px; }
+  dialog.wide { width: min(880px, 97vw); }
   dialog input, dialog select { font-size: 16px; }
 }
 

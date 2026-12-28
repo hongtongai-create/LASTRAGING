@@ -1,9 +1,10 @@
 // Shared MCP logic used by both transports (stdio and Streamable HTTP).
 import { searchRules, listRules, readRule } from '../lib/rules.mjs';
 import { delegateTask } from '../lib/model-settings.mjs';
+import { saveJob } from '../lib/raw.mjs';
 
 export const PROTOCOL_VERSION = '2025-06-18';
-export const SERVER_INFO = { name: 'lastraging', version: '0.2.0' };
+export const SERVER_INFO = { name: 'lastraging', version: '0.3.0' };
 
 export const tools = [
   {
@@ -46,6 +47,41 @@ export const tools = [
         context: { type: 'string', description: 'All facts, paths, text or constraints the worker needs. The worker cannot see this conversation.' },
         system: { type: 'string', description: 'Optional extra role or rule for the worker.' },
         max_tokens: { type: 'integer', minimum: 64, maximum: 16000, description: 'Maximum reply length in tokens (default 2000).' },
+      },
+      required: ['task'],
+    },
+  },
+  {
+    name: 'save_job',
+    description:
+      'Save one raw work record (one job) to the LASTRAGING raw store ("คลังดิบ"). Use it at the end of a task when the owner wants a record of what was done: the task, the steps, commands and output tails, files changed, errors, the model reasoning if it was provided, and the final diff. Secrets (keys, tokens, passwords) are removed before saving. Keep each event short. Returns the job id.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', description: 'The task or instruction the job started from.' },
+        runtime: { type: 'string', description: 'Agent app that did the job, for example Claude Code or Freebuff.' },
+        model: { type: 'string', description: 'Model name used for the job.' },
+        project: { type: 'string', description: 'Project folder or repository name.' },
+        language: { type: 'string', description: 'Programming languages used, for example "JavaScript, CSS".' },
+        status: { type: 'string', enum: ['done', 'failed', 'partial', 'open'], description: 'How the job ended (default done).' },
+        rules_used: { type: 'array', items: { type: 'string' }, description: 'Rule ids or files that were used.' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'Short tags for later filtering.' },
+        diff: { type: 'string', description: 'The final code diff (optional, kept up to 500 KB).' },
+        events: {
+          type: 'array',
+          description: 'Ordered steps of the job.',
+          items: {
+            type: 'object',
+            properties: {
+              type: { type: 'string', enum: ['think', 'command', 'edit', 'error', 'note', 'result'] },
+              text: { type: 'string', description: 'What happened: the command, the idea, the error message.' },
+              output: { type: 'string', description: 'Optional command output; only the last 2 KB are kept.' },
+              path: { type: 'string', description: 'For type edit: the file path.' },
+              at: { type: 'string', description: 'Optional time, ISO format.' },
+            },
+            required: ['type', 'text'],
+          },
+        },
       },
       required: ['task'],
     },
@@ -106,6 +142,27 @@ export async function callTool(name, args = {}) {
       return textResult(`worker: ${r.provider} / ${r.model} (${r.ms} ms)\n\n${r.reply}`);
     } catch (err) {
       return textResult(`worker error: ${err.message}`, true);
+    }
+  }
+
+  if (name === 'save_job') {
+    try {
+      const rr = await saveJob({
+        task: args.task,
+        runtime: args.runtime,
+        model: args.model,
+        project: args.project,
+        language: args.language,
+        status: args.status,
+        rulesUsed: args.rules_used,
+        tags: args.tags,
+        diff: args.diff,
+        events: args.events,
+      });
+      const where = rr.storage === 'gdrive' ? 'Google Drive' : 'ในเครื่อง';
+      return textResult(`บันทึกงานแล้ว: ${rr.id} (${where}, ${rr.eventCount} เหตุการณ์)`);
+    } catch (err) {
+      return textResult(`save_job error: ${err.message}`, true);
     }
   }
 

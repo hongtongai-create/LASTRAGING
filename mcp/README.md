@@ -8,6 +8,14 @@
 | `read_rule` | อ่านกฎเต็มหนึ่งไฟล์ (`file`) |
 | `list_rules` | ดูรายการกฎทั้งหมดพร้อม id, title, priority, tags |
 | `delegate_task` | ส่งงานย่อยให้ worker (โมเดลที่ตั้งไว้ในหน้าเว็บ) ทำหนึ่งครั้ง แล้วคืนคำตอบ (`task`, `context`, `system`, `max_tokens`) |
+| `save_job` | บันทึกงาน 1 งานลงคลังดิบ (งาน, เหตุการณ์, diff) — ลบข้อมูลลับก่อนบันทึกเสมอ |
+
+## คลังดิบ (`save_job`)
+เรียกตอนจบงานเมื่อเจ้าของต้องการให้เก็บข้อมูลไว้คัดกรองเป็นบทเรียนทีหลัง.
+- ส่ง `task` (จำเป็น), `events` (รายการ `{type, text, output?, path?}` โดย `type` เป็น `think`, `command`, `edit`, `error`, `note`, `result`), `diff`, `runtime`, `model`, `language`, `rules_used`, `tags`, `status`
+- เก็บที่ที่เลือกไว้ในหน้าเว็บ (ในเครื่อง `config/raw/` หรือ Google Drive) เก็บ 30 วัน
+- คีย์ รหัสผ่าน และ token ถูกแทนด้วย `[ลบแล้ว:ข้อมูลลับ]` ก่อนเขียนลงที่เก็บ
+- ดู/ลบได้ที่หน้าเว็บ ปุ่ม **คลังดิบ**
 
 ## worker (`delegate_task`)
 worker ใช้โมเดลที่ตั้งไว้ในหน้าเว็บ LASTRAGING (`node web/server.mjs` → ปุ่ม "ตั้งค่าโมเดล" → ทดสอบ → บันทึก).
