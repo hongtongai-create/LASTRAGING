@@ -404,8 +404,12 @@ dialog.wide { width: min(880px, 96vw); }
 }
 .lesson-when { margin-top: 8px; font-size: 13px; color: #475569; }
 .lesson-when:not([hidden])::before { content: 'ใช้เมื่อ: '; font-weight: 600; }
-#lessonSource { margin-top: 8px; }
+#lessonSource, #lessonRuleBox { margin-top: 8px; }
 #lessonForm { margin-top: 12px; }
+button.raw-chip { font-family: inherit; cursor: pointer; }
+button.raw-chip:hover { filter: brightness(0.96); }
+button.raw-chip.lesson-job-link { background: #e4edff; color: #1d4ed8; border-color: #bfd3f8; }
+button.raw-chip.lesson-rule-link { background: #e7f7ec; color: #166534; border-color: #bfe5cb; }
 
 /* --- Vault lock screen (6-digit PIN) --- */
 .lock {

@@ -317,7 +317,8 @@ async function handleApi(req, res, url) {
       }
     }
     if (method === 'POST' && parts.length === 4 && parts[3] === 'approve') {
-      return sendJson(res, 200, { card: approveLesson(decodeURIComponent(parts[2])) });
+      const body = await readBody(req);
+      return sendJson(res, 200, { card: approveLesson(decodeURIComponent(parts[2]), body) });
     }
   }
 

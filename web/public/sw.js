@@ -1,6 +1,6 @@
 // Service worker for LASTRAGING web UI: keeps the app shell cached so the
 // installed app opens without a network round trip. API calls always go to the network.
-const CACHE = 'lastraging-shell-v7';
+const CACHE = 'lastraging-shell-v8';
 const SHELL = [
   '/',
   '/index.html',

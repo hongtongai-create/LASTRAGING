@@ -1409,14 +1409,29 @@ function renderLessonDetail(card) {
 
   const src = $('lessonSource');
   src.innerHTML = '';
-  if ((card.sourceJobs || []).length) {
-    const chip = document.createElement('span');
-    chip.className = 'raw-chip';
-    chip.textContent = `งานต้นทาง: ${card.sourceJobs.join(', ')}`;
-    src.append(chip);
+  for (const jobId of card.sourceJobs || []) {
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'raw-chip lesson-job-link';
+    link.textContent = `ดูงานต้นฉบับ ${jobId}`;
+    link.addEventListener('click', () => openRawJobFromLesson(jobId));
+    src.append(link);
   }
 
-  $('lessonApprove').hidden = card.status === 'approved';
+  const ruleBox = $('lessonRuleBox');
+  ruleBox.innerHTML = '';
+  ruleBox.hidden = !card.ruleFile;
+  if (card.ruleFile) {
+    const link = document.createElement('button');
+    link.type = 'button';
+    link.className = 'raw-chip lesson-rule-link';
+    link.textContent = `เปิดกฎ ${card.ruleFile}`;
+    link.addEventListener('click', () => openLessonRule(card.ruleFile));
+    ruleBox.append(link);
+  }
+
+  $('lessonApprove').hidden = Boolean(card.status === 'approved' && card.ruleFile);
+  $('lessonApprove').textContent = 'อนุมัติเป็นกฎ';
   $('lessonView').hidden = false;
   $('lessonForm').hidden = true;
   $('lessonEdit').hidden = false;
@@ -1486,6 +1501,94 @@ async function runScreen(btn, { goLessons = false } = {}) {
   setLessonsStatus(parts.join(' · '));
 }
 
+// Open the original raw job behind a card link.
+async function openRawJobFromLesson(jobId) {
+  if (approveDialog.open) approveDialog.close();
+  if (lessonsDialog.open) lessonsDialog.close();
+  if (!rawDialog.open) rawDialog.showModal();
+  $('rawList').hidden = true;
+  $('rawDetail').hidden = false;
+  await openRawJob(jobId);
+}
+
+// Open the rule created from an approved card.
+async function openLessonRule(file) {
+  if (approveDialog.open) approveDialog.close();
+  if (lessonsDialog.open) lessonsDialog.close();
+  await loadRules().catch(() => {});
+  await openRule(file);
+}
+
+// Approve a card and save it as a rule in rules/ (only after the owner confirms).
+const approveDialog = $('approveDialog');
+let approveCardId = '';
+
+function setApproveStatus(text, isError = false) {
+  const el = $('approveStatus');
+  el.textContent = text;
+  el.className = isError ? 'status error' : 'status';
+}
+
+function suggestedRuleFile(card) {
+  const stamp = card.id.replace(/^L-/, '').slice(0, 13).toLowerCase();
+  return `lesson-${stamp}`;
+}
+
+function syncApprovePreview() {
+  const file = $('approveFile').value.trim().replace(/\.md$/i, '').toLowerCase();
+  $('approvePreview').textContent = file
+    ? `จะสร้างไฟล์ rules/${file}.md และเพิ่มในสารบัญ (rules/index.md)`
+    : 'ตั้งชื่อไฟล์กฎก่อนอนุมัติ';
+}
+
+function openApprove(card) {
+  approveCardId = card.id;
+  $('approveFile').value = card.ruleFile
+    ? card.ruleFile.replace(/^rules\//, '').replace(/\.md$/, '')
+    : suggestedRuleFile(card);
+  $('approveTitle').value = card.title;
+  $('approvePriority').value = '20';
+  $('approveTags').value = (card.tags || []).join(', ');
+  setApproveStatus('');
+  syncApprovePreview();
+  approveDialog.showModal();
+}
+
+$('lessonApprove').addEventListener('click', () => {
+  const card = lessons.find((c) => c.id === lessonCurrentId);
+  if (card) openApprove(card);
+});
+$('cancelApprove').addEventListener('click', () => approveDialog.close());
+$('approveFile').addEventListener('input', syncApprovePreview);
+
+$('approveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!approveCardId) return;
+  const submit = $('approveForm').querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  setApproveStatus('กำลังบันทึกกฎ…');
+  try {
+    const { card } = await api(`/api/lessons/${encodeURIComponent(approveCardId)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({
+        file: $('approveFile').value.trim(),
+        title: $('approveTitle').value.trim(),
+        priority: Number($('approvePriority').value),
+        tags: $('approveTags').value,
+      }),
+    });
+    approveDialog.close();
+    await reloadLessons();
+    if (lessonCurrentId === card.id) renderLessonDetail(card);
+    setLessonsStatus(`อนุมัติและบันทึกเป็นกฎ ${card.ruleFile} แล้ว`);
+    loadRules().catch(() => {});
+  } catch (err) {
+    setApproveStatus(`อนุมัติไม่ผ่าน: ${err.message}`, true);
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+});
+
 $('lessonsBtn').addEventListener('click', openLessons);
 $('closeLessons').addEventListener('click', () => lessonsDialog.close());
 $('lessonBack').addEventListener('click', showLessonList);
@@ -1527,25 +1630,6 @@ $('lessonForm').addEventListener('submit', async (e) => {
     setLessonsStatus('บันทึกการแก้ไขแล้ว');
   } catch (err) {
     setLessonsStatus(`บันทึกไม่ผ่าน: ${err.message}`, true);
-  }
-});
-
-$('lessonApprove').addEventListener('click', async () => {
-  if (!lessonCurrentId) return;
-  const btn = $('lessonApprove');
-  btn.disabled = true;
-  try {
-    const { card } = await api(`/api/lessons/${encodeURIComponent(lessonCurrentId)}/approve`, {
-      method: 'POST',
-      body: '{}',
-    });
-    await reloadLessons();
-    renderLessonDetail(card);
-    setLessonsStatus('อนุมัติการ์ดแล้ว');
-  } catch (err) {
-    setLessonsStatus(`อนุมัติไม่ผ่าน: ${err.message}`, true);
-  } finally {
-    btn.disabled = false;
   }
 });
 
