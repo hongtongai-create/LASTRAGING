@@ -131,7 +131,7 @@
   <dialog id="newDialog">
     <form id="newForm" method="dialog">
       <h2>เพิ่มกฎใหม่</h2>
-      <label>ชื่อไฟล์ (a-z, 0-9, -, _)<input name="file" required placeholder="naming" pattern="[a-z0-9][a-z0-9._-]*"></label>
+      <label>ชื่อไฟล์ (a-z, 0-9, -, _)<input name="file" required placeholder="naming" pattern="[a-z0-9][a-z0-9._\-]*"></label>
       <label>หัวข้อ<input name="title" required placeholder="ตั้งชื่อกฎ"></label>
       <label>priority<input name="priority" type="number" value="10" min="1" max="100"></label>
       <label>tags (คั่นด้วย ,)<input name="tags" placeholder="language, style"></label>
@@ -305,7 +305,7 @@
     <form id="approveForm" method="dialog">
       <h2>อนุมัติเป็นกฎ</h2>
       <p class="hint">การ์ดจะยังไม่ถูกบันทึกเป็นกฎจนกว่าคุณกดอนุมัติ. กดแล้วระบบจะสร้างไฟล์ใน rules/ และเพิ่มในสารบัญให้อัตโนมัติ.</p>
-      <label>ชื่อไฟล์กฎ (a-z, 0-9, -)<input id="approveFile" required pattern="[a-z0-9][a-z0-9._-]*" autocomplete="off" placeholder="lesson-20261229-1537"></label>
+      <label>ชื่อไฟล์กฎ (a-z, 0-9, -)<input id="approveFile" required pattern="[a-z0-9][a-z0-9._\-]*" autocomplete="off" placeholder="lesson-20261229-1537"></label>
       <label>หัวข้อกฎ<input id="approveTitle" required maxlength="120"></label>
       <div class="row">
         <label>priority<input id="approvePriority" type="number" value="20" min="1" max="100"></label>
