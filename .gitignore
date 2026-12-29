@@ -4,3 +4,4 @@ config/pin.json
 config/backups/
 config/raw/
 config/storage.json
+config/lessons/

@@ -22,6 +22,7 @@ import { importRules } from '../lib/import.mjs';
 import { publicSettings, saveSettings, listModels, testModel } from '../lib/model-settings.mjs';
 import { saveJob, listJobs, getJob, deleteJob, deleteAllJobs, purgeExpired, rawInfo } from '../lib/raw.mjs';
 import { publicStorage, saveStorage, testStorage } from '../lib/storage.mjs';
+import { listLessons, updateLesson, approveLesson, deleteLesson, screenRaw } from '../lib/lessons.mjs';
 import {
   isPinSet,
   setupPin,
@@ -282,6 +283,41 @@ async function handleApi(req, res, url) {
         await deleteJob(id);
         return sendJson(res, 200, { ok: true });
       }
+    }
+  }
+
+  // /api/raw/screen — worker reads unscreened raw jobs and drafts lesson cards
+  if (method === 'POST' && parts[1] === 'raw' && parts[2] === 'screen' && parts.length === 3) {
+    const body = await readBody(req);
+    return sendJson(res, 200, await screenRaw({ jobIds: body.jobIds, maxJobs: body.maxJobs }));
+  }
+
+  // /api/lessons  and  /api/lessons/:id  and  /api/lessons/:id/approve
+  if (parts[1] === 'lessons') {
+    if (method === 'GET' && parts.length === 2) {
+      const cards = listLessons();
+      return sendJson(res, 200, {
+        cards,
+        counts: {
+          total: cards.length,
+          draft: cards.filter((c) => c.status === 'draft').length,
+          approved: cards.filter((c) => c.status === 'approved').length,
+        },
+      });
+    }
+    if (parts.length === 3) {
+      const id = decodeURIComponent(parts[2]);
+      if (method === 'PUT') {
+        const body = await readBody(req);
+        return sendJson(res, 200, { card: updateLesson(id, body) });
+      }
+      if (method === 'DELETE') {
+        deleteLesson(id);
+        return sendJson(res, 200, { ok: true });
+      }
+    }
+    if (method === 'POST' && parts.length === 4 && parts[3] === 'approve') {
+      return sendJson(res, 200, { card: approveLesson(decodeURIComponent(parts[2])) });
     }
   }
 

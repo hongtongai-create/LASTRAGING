@@ -1290,6 +1290,278 @@ $('storageForm').addEventListener('submit', async (e) => {
   }
 });
 
+// --- Lesson cards (บทเรียน) ---
+const lessonsDialog = $('lessonsDialog');
+const LESSON_STATUS_TH = { draft: 'ฉบับร่าง', approved: 'อนุมัติแล้ว' };
+let lessons = [];
+let lessonCounts = { total: 0, draft: 0, approved: 0 };
+let lessonFilter = 'all';
+let lessonCurrentId = '';
+let lessonEditing = false;
+
+function setLessonsStatus(text, isError = false) {
+  const el = $('lessonsStatus');
+  el.textContent = text;
+  el.className = isError ? 'status error' : 'status';
+}
+
+function renderLessonsInfo() {
+  $('lessonsInfo').textContent =
+    `ทั้งหมด ${lessonCounts.total} ใบ · ฉบับร่าง ${lessonCounts.draft} · อนุมัติแล้ว ${lessonCounts.approved} · เก็บที่ config/lessons/ (ไม่อยู่ใน git)`;
+}
+
+function renderLessonsList() {
+  const list = $('lessonsList');
+  list.innerHTML = '';
+  const shown = lessons.filter((c) => lessonFilter === 'all' || c.status === lessonFilter);
+  if (!shown.length) {
+    const note = document.createElement('div');
+    note.className = 'refs-empty';
+    note.textContent = lessons.length
+      ? lessonFilter === 'approved'
+        ? 'ยังไม่มีการ์ดที่อนุมัติ'
+        : 'ไม่มีฉบับร่าง'
+      : 'ยังไม่มีบทเรียน — เพิ่มงานในคลังดิบ (agent เรียก save_job) แล้วกด “คัดกรองคลังดิบ” ให้ worker ร่างการ์ดให้';
+    list.append(note);
+    return;
+  }
+  for (const card of shown) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'raw-row';
+    const main = document.createElement('div');
+    main.className = 'r-main';
+    const title = document.createElement('div');
+    title.className = 'r-task';
+    title.textContent = card.title;
+    const meta = document.createElement('div');
+    meta.className = 'r-meta';
+    const bits = [
+      card.when ? `ใช้เมื่อ: ${card.when}` : '',
+      fmtDateTime(card.updatedAt || card.createdAt),
+      (card.tags || []).length ? card.tags.map((t) => `#${t}`).join(' ') : '',
+    ].filter(Boolean);
+    meta.textContent = bits.join(' · ');
+    main.append(title, meta);
+    const badge = document.createElement('span');
+    badge.className = `raw-chip lesson-badge ${card.status === 'approved' ? 'st-approved' : 'st-draft'}`;
+    badge.textContent = LESSON_STATUS_TH[card.status] || card.status;
+    row.append(main, badge);
+    row.addEventListener('click', () => openLesson(card.id));
+    list.append(row);
+  }
+}
+
+async function reloadLessons() {
+  const data = await api('/api/lessons');
+  lessons = data.cards || [];
+  lessonCounts = data.counts || {
+    total: lessons.length,
+    draft: lessons.filter((c) => c.status === 'draft').length,
+    approved: lessons.filter((c) => c.status === 'approved').length,
+  };
+  renderLessonsInfo();
+  renderLessonsList();
+}
+
+async function openLessons() {
+  lessonFilter = 'all';
+  for (const r of document.querySelectorAll('input[name="lfilter"]')) r.checked = r.value === 'all';
+  lessonCurrentId = '';
+  lessonEditing = false;
+  lessonsDialog.showModal();
+  $('lessonDetail').hidden = true;
+  $('lessonsList').hidden = false;
+  $('lessonsList').innerHTML = '<div class="refs-empty">กำลังโหลด…</div>';
+  setLessonsStatus('');
+  try {
+    await reloadLessons();
+  } catch (err) {
+    $('lessonsList').innerHTML = '';
+    const note = document.createElement('div');
+    note.className = 'refs-empty';
+    note.textContent = `โหลดไม่ได้: ${err.message}`;
+    $('lessonsList').append(note);
+  }
+}
+
+function renderLessonDetail(card) {
+  const meta = $('lessonMeta');
+  meta.innerHTML = '';
+  const addChip = (text, cls = '') => {
+    if (!text) return;
+    const c = document.createElement('span');
+    c.className = `raw-chip ${cls}`.trim();
+    c.textContent = text;
+    meta.append(c);
+  };
+  addChip(LESSON_STATUS_TH[card.status] || card.status, card.status === 'approved' ? 'st-approved' : 'st-draft');
+  addChip(`อัปเดต ${fmtDateTime(card.updatedAt || card.createdAt)}`);
+  if (card.model) addChip(`ร่างโดย ${card.model}`);
+  for (const t of card.tags || []) addChip(`#${t}`);
+  for (const r of card.rules || []) addChip(`กฎ: ${r}`);
+  if (card.approvedAt) addChip(`อนุมัติ ${fmtDateTime(card.approvedAt)}`);
+
+  $('lessonTitle').textContent = card.title;
+  $('lessonBody').textContent = card.body;
+  $('lessonWhen').textContent = card.when || '';
+  $('lessonWhen').hidden = !card.when;
+
+  const src = $('lessonSource');
+  src.innerHTML = '';
+  if ((card.sourceJobs || []).length) {
+    const chip = document.createElement('span');
+    chip.className = 'raw-chip';
+    chip.textContent = `งานต้นทาง: ${card.sourceJobs.join(', ')}`;
+    src.append(chip);
+  }
+
+  $('lessonApprove').hidden = card.status === 'approved';
+  $('lessonView').hidden = false;
+  $('lessonForm').hidden = true;
+  $('lessonEdit').hidden = false;
+  lessonEditing = false;
+}
+
+function openLesson(id) {
+  const card = lessons.find((c) => c.id === id);
+  if (!card) return;
+  lessonCurrentId = id;
+  $('lessonsList').hidden = true;
+  $('lessonDetail').hidden = false;
+  setLessonsStatus('');
+  renderLessonDetail(card);
+  lessonsDialog.scrollTop = 0;
+}
+
+function showLessonList() {
+  lessonCurrentId = '';
+  lessonEditing = false;
+  $('lessonDetail').hidden = true;
+  $('lessonsList').hidden = false;
+  reloadLessons().catch((err) => setLessonsStatus(`โหลดไม่ได้: ${err.message}`, true));
+}
+
+function enterLessonEdit(card) {
+  lessonEditing = true;
+  $('lessonView').hidden = true;
+  $('lessonForm').hidden = false;
+  $('lessonEdit').hidden = true;
+  $('lessonEditTitle').value = card.title;
+  $('lessonEditBody').value = card.body;
+  $('lessonEditWhen').value = card.when || '';
+  $('lessonEditTags').value = (card.tags || []).join(', ');
+  $('lessonEditRules').value = (card.rules || []).join(', ');
+  $('lessonEditTitle').focus();
+}
+
+async function runScreen(btn, { goLessons = false } = {}) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'กำลังคัดกรอง…';
+  let res = null;
+  let error = null;
+  try {
+    res = await api('/api/raw/screen', { method: 'POST', body: JSON.stringify({}) });
+  } catch (err) {
+    error = err;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+  if (goLessons && rawDialog.open) rawDialog.close();
+  if (goLessons || !lessonsDialog.open) await openLessons();
+  else await reloadLessons().catch(() => {});
+  if (error) {
+    setLessonsStatus(`คัดกรองไม่ผ่าน: ${error.message}`, true);
+    return;
+  }
+  if (!res.screened || !res.screened.length) {
+    setLessonsStatus(res.message || 'คัดกรองครบทุกงานในคลังดิบแล้ว ไม่มีงานใหม่');
+    return;
+  }
+  const parts = [`คัดกรอง ${res.screened.length} งานแล้ว: ร่างการ์ดใหม่ ${res.created} ใบ`];
+  if (res.skipped) parts.push(`ข้ามการ์ดซ้ำ ${res.skipped} ใบ`);
+  if (res.model) parts.push(res.model);
+  setLessonsStatus(parts.join(' · '));
+}
+
+$('lessonsBtn').addEventListener('click', openLessons);
+$('closeLessons').addEventListener('click', () => lessonsDialog.close());
+$('lessonBack').addEventListener('click', showLessonList);
+$('screenBtn').addEventListener('click', (e) => runScreen(e.currentTarget));
+$('screenRawBtn').addEventListener('click', (e) => runScreen(e.currentTarget, { goLessons: true }));
+for (const r of document.querySelectorAll('input[name="lfilter"]')) {
+  r.addEventListener('change', () => {
+    lessonFilter = r.value;
+    renderLessonsList();
+  });
+}
+
+$('lessonEdit').addEventListener('click', () => {
+  const card = lessons.find((c) => c.id === lessonCurrentId);
+  if (card) enterLessonEdit(card);
+});
+$('lessonCancelEdit').addEventListener('click', () => {
+  const card = lessons.find((c) => c.id === lessonCurrentId);
+  if (card) renderLessonDetail(card);
+});
+
+$('lessonForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const card = lessons.find((c) => c.id === lessonCurrentId);
+  if (!card) return;
+  try {
+    const { card: saved } = await api(`/api/lessons/${encodeURIComponent(card.id)}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        title: $('lessonEditTitle').value,
+        body: $('lessonEditBody').value,
+        when: $('lessonEditWhen').value,
+        tags: $('lessonEditTags').value,
+        rules: $('lessonEditRules').value,
+      }),
+    });
+    await reloadLessons();
+    renderLessonDetail(saved);
+    setLessonsStatus('บันทึกการแก้ไขแล้ว');
+  } catch (err) {
+    setLessonsStatus(`บันทึกไม่ผ่าน: ${err.message}`, true);
+  }
+});
+
+$('lessonApprove').addEventListener('click', async () => {
+  if (!lessonCurrentId) return;
+  const btn = $('lessonApprove');
+  btn.disabled = true;
+  try {
+    const { card } = await api(`/api/lessons/${encodeURIComponent(lessonCurrentId)}/approve`, {
+      method: 'POST',
+      body: '{}',
+    });
+    await reloadLessons();
+    renderLessonDetail(card);
+    setLessonsStatus('อนุมัติการ์ดแล้ว');
+  } catch (err) {
+    setLessonsStatus(`อนุมัติไม่ผ่าน: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('lessonDelete').addEventListener('click', async () => {
+  const card = lessons.find((c) => c.id === lessonCurrentId);
+  if (!card) return;
+  if (!confirm(`ลบการ์ด “${card.title}”? (ลบถาวร)`)) return;
+  try {
+    await api(`/api/lessons/${encodeURIComponent(card.id)}`, { method: 'DELETE' });
+    showLessonList();
+    setLessonsStatus('ลบการ์ดแล้ว');
+  } catch (err) {
+    setLessonsStatus(`ลบไม่ผ่าน: ${err.message}`, true);
+  }
+});
+
 // --- Vault lock screen (6-digit PIN) ---
 const lockScreen = $('lockScreen');
 const safeEl = $('safe');

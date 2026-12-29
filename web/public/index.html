@@ -57,6 +57,10 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button id="lessonsBtn" class="ghost">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M5 4h11l3 3v13H5zM9 11h6M9 15h6"/></svg>
+        บทเรียน
+      </button>
       <button id="rawBtn" class="ghost">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 8h16v11H4zM3 4h18v4H3zM9 12h6"/></svg>
         คลังดิบ
@@ -225,6 +229,7 @@
         <div class="raw-sub" id="rawInfo"></div>
       </div>
       <div class="raw-head-actions">
+        <button type="button" id="screenRawBtn" class="primary">คัดกรอง → บทเรียน</button>
         <button type="button" id="storageBtn" class="ghost">ที่เก็บข้อมูล</button>
         <button type="button" id="deleteAllRaw" class="danger">ลบทั้งหมด</button>
       </div>
@@ -240,6 +245,58 @@
     </div>
     <div class="dialog-actions">
       <button type="button" id="closeRaw">ปิด</button>
+    </div>
+  </dialog>
+
+  <dialog id="lessonsDialog" class="wide">
+    <div class="raw-head">
+      <div>
+        <h2>บทเรียน</h2>
+        <div class="raw-sub" id="lessonsInfo"></div>
+      </div>
+      <div class="raw-head-actions">
+        <button type="button" id="screenBtn" class="primary">คัดกรองคลังดิบ</button>
+      </div>
+    </div>
+    <div id="lessonsStatus" class="status"></div>
+    <div class="seg lesson-filter" role="radiogroup">
+      <label><input type="radio" name="lfilter" value="all" checked> ทั้งหมด</label>
+      <label><input type="radio" name="lfilter" value="draft"> ฉบับร่าง</label>
+      <label><input type="radio" name="lfilter" value="approved"> อนุมัติแล้ว</label>
+    </div>
+    <div id="lessonsList" class="raw-list"></div>
+    <div id="lessonDetail" hidden>
+      <div class="raw-detail-bar">
+        <button type="button" id="lessonBack" class="ghost">← รายการ</button>
+        <div class="raw-head-actions">
+          <button type="button" id="lessonEdit" class="ghost">แก้ไข</button>
+          <button type="button" id="lessonApprove" class="primary">อนุมัติ</button>
+          <button type="button" id="lessonDelete" class="danger">ลบ</button>
+        </div>
+      </div>
+      <div id="lessonView">
+        <div id="lessonMeta" class="raw-meta"></div>
+        <h3 id="lessonTitle" class="lesson-title"></h3>
+        <div id="lessonBody" class="lesson-body"></div>
+        <div id="lessonWhen" class="lesson-when"></div>
+        <div id="lessonSource" class="raw-meta"></div>
+      </div>
+      <form id="lessonForm" hidden>
+        <label>หัวข้อ<input id="lessonEditTitle" required maxlength="120"></label>
+        <label>บทเรียน<textarea id="lessonEditBody" rows="7" required></textarea></label>
+        <label>ใช้เมื่อไหร่<input id="lessonEditWhen" maxlength="300"></label>
+        <div class="row">
+          <label>tags (คั่นด้วย ,)<input id="lessonEditTags"></label>
+          <label>กฎที่เกี่ยวข้อง (คั่นด้วย ,)<input id="lessonEditRules"></label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="lessonCancelEdit">ยกเลิก</button>
+          <button type="submit" class="primary">บันทึก</button>
+        </div>
+      </form>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="closeLessons">ปิด</button>
     </div>
   </dialog>
 

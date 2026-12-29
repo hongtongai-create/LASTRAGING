@@ -384,6 +384,29 @@ dialog.wide { width: min(880px, 96vw); }
 .seg input { margin: 0; }
 #gdriveKeyFile { padding: 6px; }
 
+/* --- Lesson cards (บทเรียน) --- */
+.lesson-filter { margin-top: 12px; }
+.lesson-badge { flex: none; align-self: flex-start; }
+.raw-chip.st-approved { background: #e7f7ec; color: #166534; border-color: #bfe5cb; }
+.raw-chip.st-draft { background: #fff6e5; color: #92400e; border-color: #f5d9a8; }
+#lessonsStatus:not(:empty) { margin-top: 10px; }
+.lesson-title { margin: 14px 0 8px; font-size: 18px; color: #14213d; overflow-wrap: anywhere; }
+.lesson-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #263142;
+  background: #f7f9fc;
+  border: 1px solid #e6ecf5;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.lesson-when { margin-top: 8px; font-size: 13px; color: #475569; }
+.lesson-when:not([hidden])::before { content: 'ใช้เมื่อ: '; font-weight: 600; }
+#lessonSource { margin-top: 8px; }
+#lessonForm { margin-top: 12px; }
+
 /* --- Vault lock screen (6-digit PIN) --- */
 .lock {
   position: fixed;
@@ -564,6 +587,7 @@ dialog.wide { width: min(880px, 96vw); }
   .search-box input { font-size: 16px; }
   dialog { padding: 16px; width: min(560px, 96vw); }
   .raw-row { padding: 8px 10px; }
+  .lesson-body { padding: 10px 12px; }
   dialog.wide { width: min(880px, 97vw); }
   dialog input, dialog select { font-size: 16px; }
 }
