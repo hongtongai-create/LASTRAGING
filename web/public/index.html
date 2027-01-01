@@ -180,40 +180,49 @@
     </form>
   </dialog>
 
-  <dialog id="modelDialog">
-    <form id="modelForm" method="dialog">
-      <h2>ตั้งค่าโมเดล</h2>
-      <p class="hint">ใช้สำหรับเรียกโมเดลของ LASTRAGING (worker และการคัดกรองบทเรียน). API key เก็บไว้ฝั่งเซิร์ฟเวอร์ ไม่แสดงกลับมาที่หน้าเว็บ.</p>
-      <div class="field">
-        <span class="field-label">1) เลือกเทมเพลตผู้ให้บริการ</span>
-        <div id="providerCards" class="provider-cards" role="radiogroup" aria-label="เลือกเทมเพลตผู้ให้บริการ"></div>
-      </div>
-      <label>2) URL ของ API
-        <input id="modelBaseUrl" autocomplete="off" spellcheck="false" placeholder="https://...">
-      </label>
-      <div class="field">
-        <label for="modelApiKey">3) API key</label>
-        <div class="row key-row">
-          <input id="modelApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="วาง API key">
-          <button type="button" id="modelCheckKey">ตรวจคีย์ก่อนบันทึก</button>
+  <dialog id="modelDialog" class="vf">
+    <form id="modelForm" method="dialog" class="vf-form">
+      <header class="vf-head">
+        <span class="vf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></span>
+        <div class="vf-head-text">
+          <h2>ตั้งค่าโมเดล</h2>
+          <div class="vf-sub">ผู้ให้บริการ → คีย์ → โมเดล · คีย์เก็บฝั่งเซิร์ฟเวอร์ ไม่แสดงกลับหน้าเว็บ</div>
         </div>
-        <span id="modelKeyHint" class="hint"></span>
-        <div id="modelKeyHelp" class="model-key-help"></div>
-      </div>
-      <label>4) โมเดล
-        <div class="row">
-          <select id="modelName" style="flex: 1; min-width: 0"></select>
-          <button type="button" id="modelRefresh">ดึงรายการโมเดล</button>
+      </header>
+      <div class="vf-body">
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">1</span><span class="vf-label">ผู้ให้บริการ</span></div>
+          <div id="providerCards" class="provider-cards" role="radiogroup" aria-label="เลือกเทมเพลตผู้ให้บริการ"></div>
+        </section>
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">2</span><label class="vf-label" for="modelBaseUrl">URL ของ API</label></div>
+          <input id="modelBaseUrl" autocomplete="off" spellcheck="false" placeholder="https://...">
+        </section>
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">3</span><label class="vf-label" for="modelApiKey">API key</label></div>
+          <div class="row key-row">
+            <input id="modelApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="วาง API key">
+            <button type="button" id="modelCheckKey">ตรวจคีย์ก่อนบันทึก</button>
+          </div>
+          <span id="modelKeyHint" class="hint"></span>
+          <div id="modelKeyHelp" class="model-key-help"></div>
+        </section>
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">4</span><label class="vf-label" for="modelName">โมเดล</label></div>
+          <div class="row">
+            <select id="modelName" style="flex: 1; min-width: 0"></select>
+            <button type="button" id="modelRefresh">ดึงรายการโมเดล</button>
+          </div>
+          <span class="hint">ดึงรายการให้อัตโนมัติเมื่อวางคีย์ที่ใช้ได้</span>
+        </section>
+        <div id="modelStatus" class="status" aria-live="polite"></div>
+        <div class="dialog-actions model-actions">
+          <button type="button" id="modelGuideLink" class="link-btn">ดูวิธีในคู่มือ</button>
+          <span class="spacer"></span>
+          <button type="button" id="modelTest">ทดสอบ</button>
+          <button type="button" id="cancelModel">ยกเลิก</button>
+          <button type="submit" class="primary">บันทึก</button>
         </div>
-        <span class="hint">รายการโมเดลจะดึงให้อัตโนมัติเมื่อวางคีย์ที่ใช้ได้.</span>
-      </label>
-      <div id="modelStatus" class="status" aria-live="polite"></div>
-      <div class="dialog-actions model-actions">
-        <button type="button" id="modelGuideLink" class="link-btn">ดูวิธีในคู่มือ</button>
-        <span class="spacer"></span>
-        <button type="button" id="modelTest">ทดสอบ</button>
-        <button type="button" id="cancelModel">ยกเลิก</button>
-        <button type="submit" class="primary">บันทึก</button>
       </div>
     </form>
   </dialog>
@@ -239,37 +248,47 @@
     </div>
   </dialog>
 
-  <dialog id="autoBackupDialog">
-    <form id="autoBackupForm" method="dialog">
-      <h2>สำรองข้อมูลอัตโนมัติ</h2>
-      <p class="hint">คัดลอกข้อมูลไปเก็บไว้ในโฟลเดอร์ที่คุณเลือก — ไม่รวมคีย์ API, รหัส PIN และค่าที่เก็บข้อมูล. เมื่อเปิดอยู่ ระบบจะสำรองทุกครั้งที่มีข้อมูลใหม่ และสำรองซ้ำตามจำนวนวันด้านล่าง (ค่าเริ่มต้น 5 วัน).</p>
-      <label class="check-row"><input type="checkbox" id="autoBackupEnabled"> เปิดสำรองอัตโนมัติ</label>
-      <label>โฟลเดอร์ปลายทาง (พาธ)
-        <input id="autoBackupDir" autocomplete="off" spellcheck="false" placeholder="~/LASTRAGING-backups">
-        <span class="hint" id="autoBackupDirHint"></span>
-      </label>
-      <label>สำรองซ้ำทุกกี่วัน
-        <input id="autoBackupDays" type="number" min="1" max="365" step="1" value="5" inputmode="numeric">
-      </label>
-      <fieldset class="auto-backup-parts">
-        <legend>ข้อมูลที่จะสำรอง</legend>
-        <label><input type="checkbox" id="abPart_rules" checked> กฎ (rules/)</label>
-        <label><input type="checkbox" id="abPart_lessons" checked> บทเรียน (config/lessons/)</label>
-        <label><input type="checkbox" id="abPart_raw" checked> <span id="abPartRawLabel">คลังดิบในเครื่อง</span></label>
-      </fieldset>
-      <p class="hint" id="autoBackupInfo"></p>
-      <div id="autoBackupStatus" class="status"></div>
-      <div class="dialog-actions">
-        <button type="button" id="autoBackupRun">สำรองเดี๋ยวนี้</button>
-        <button type="button" id="cancelAutoBackup">ปิด</button>
-        <button type="submit" class="primary">บันทึก</button>
+  <dialog id="autoBackupDialog" class="vf">
+    <form id="autoBackupForm" method="dialog" class="vf-form">
+      <header class="vf-head">
+        <span class="vf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.1 9.3 4.5 4.5 0 0 0 7 18zM12 12v5M9.5 14.5 12 12l2.5 2.5"/></svg></span>
+        <div class="vf-head-text">
+          <h2>สำรองข้อมูลอัตโนมัติ</h2>
+          <div class="vf-sub">คัดลอกไปโฟลเดอร์ที่เลือก · ไม่รวมคีย์ API และ PIN</div>
+        </div>
+      </header>
+      <div class="vf-body">
+        <label class="vf-switch-row"><span><strong>เปิดสำรองอัตโนมัติ</strong><small>สำรองทุกครั้งเมื่อมีข้อมูลใหม่</small></span><input type="checkbox" id="autoBackupEnabled" class="vf-switch"></label>
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">1</span><label class="vf-label" for="autoBackupDir">โฟลเดอร์ปลายทาง</label></div>
+          <input id="autoBackupDir" autocomplete="off" spellcheck="false" placeholder="~/LASTRAGING-backups">
+          <span class="hint" id="autoBackupDirHint"></span>
+        </section>
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">2</span><label class="vf-label" for="autoBackupDays">สำรองซ้ำทุก</label><span class="vf-unit">วัน</span></div>
+          <input id="autoBackupDays" type="number" min="1" max="365" step="1" value="5" inputmode="numeric" style="max-width: 120px">
+        </section>
+        <fieldset class="auto-backup-parts">
+          <legend>ข้อมูลที่จะสำรอง</legend>
+          <label><input type="checkbox" id="abPart_rules" checked> กฎ (rules/)</label>
+          <label><input type="checkbox" id="abPart_lessons" checked> บทเรียน (config/lessons/)</label>
+          <label><input type="checkbox" id="abPart_raw" checked> <span id="abPartRawLabel">คลังดิบในเครื่อง</span></label>
+        </fieldset>
+        <p class="hint" id="autoBackupInfo"></p>
+        <div id="autoBackupStatus" class="status"></div>
+        <div class="dialog-actions">
+          <button type="button" id="autoBackupRun">สำรองเดี๋ยวนี้</button>
+          <button type="button" id="cancelAutoBackup">ปิด</button>
+          <button type="submit" class="primary">บันทึก</button>
+        </div>
       </div>
     </form>
   </dialog>
 
-  <dialog id="rawDialog" class="wide">
-    <div class="raw-head">
-      <div>
+  <dialog id="rawDialog" class="wide vf">
+    <header class="vf-head">
+      <span class="vf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h16v11H4zM3 4h18v4H3zM9 12h6"/></svg></span>
+      <div class="vf-head-text">
         <h2>คลังดิบ</h2>
         <div class="raw-sub" id="rawInfo"></div>
       </div>
@@ -278,131 +297,159 @@
         <button type="button" id="storageBtn" class="ghost">ที่เก็บข้อมูล</button>
         <button type="button" id="deleteAllRaw" class="danger">ลบทั้งหมด</button>
       </div>
-    </div>
-    <div id="rawList" class="raw-list"></div>
-    <div id="rawDetail" hidden>
-      <div class="raw-detail-bar">
-        <button type="button" id="rawBack" class="ghost">← รายการ</button>
-        <button type="button" id="rawDeleteOne" class="danger">ลบงานนี้</button>
+    </header>
+    <div class="vf-body">
+      <div id="rawList" class="raw-list"></div>
+      <div id="rawDetail" hidden>
+        <div class="raw-detail-bar">
+          <button type="button" id="rawBack" class="ghost">← รายการ</button>
+          <button type="button" id="rawDeleteOne" class="danger">ลบงานนี้</button>
+        </div>
+        <div id="rawDetailMeta" class="raw-meta"></div>
+        <div id="rawDetailBody" class="raw-detail-body"></div>
       </div>
-      <div id="rawDetailMeta" class="raw-meta"></div>
-      <div id="rawDetailBody" class="raw-detail-body"></div>
-    </div>
-    <div class="dialog-actions">
-      <button type="button" id="closeRaw">ปิด</button>
+      <div class="dialog-actions vf-foot">
+        <button type="button" id="closeRaw">ปิด</button>
+      </div>
     </div>
   </dialog>
 
-  <dialog id="lessonsDialog" class="wide">
-    <div class="raw-head">
-      <div>
+  <dialog id="lessonsDialog" class="wide vf">
+    <header class="vf-head">
+      <span class="vf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 4h11l3 3v13H5zM9 11h6M9 15h6"/></svg></span>
+      <div class="vf-head-text">
         <h2>บทเรียน</h2>
         <div class="raw-sub" id="lessonsInfo"></div>
       </div>
       <div class="raw-head-actions">
         <button type="button" id="screenBtn" class="primary">คัดกรองคลังดิบ</button>
       </div>
-    </div>
-    <div id="lessonsStatus" class="status"></div>
-    <div class="seg lesson-filter" role="radiogroup">
-      <label><input type="radio" name="lfilter" value="all" checked> ทั้งหมด</label>
-      <label><input type="radio" name="lfilter" value="draft"> ฉบับร่าง</label>
-      <label><input type="radio" name="lfilter" value="approved"> อนุมัติแล้ว</label>
-    </div>
-    <div id="lessonsList" class="raw-list"></div>
-    <div id="lessonDetail" hidden>
-      <div class="raw-detail-bar">
-        <button type="button" id="lessonBack" class="ghost">← รายการ</button>
-        <div class="raw-head-actions">
-          <button type="button" id="lessonEdit" class="ghost">แก้ไข</button>
-          <button type="button" id="lessonApprove" class="primary">อนุมัติ</button>
-          <button type="button" id="lessonDelete" class="danger">ลบ</button>
-        </div>
+    </header>
+    <div class="vf-body">
+      <div id="lessonsStatus" class="status"></div>
+      <div class="seg lesson-filter" role="radiogroup">
+        <label><input type="radio" name="lfilter" value="all" checked> ทั้งหมด</label>
+        <label><input type="radio" name="lfilter" value="draft"> ฉบับร่าง</label>
+        <label><input type="radio" name="lfilter" value="approved"> อนุมัติแล้ว</label>
       </div>
-      <div id="lessonView">
-        <div id="lessonMeta" class="raw-meta"></div>
-        <h3 id="lessonTitle" class="lesson-title"></h3>
-        <div id="lessonBody" class="lesson-body"></div>
-        <div id="lessonWhen" class="lesson-when"></div>
-        <div id="lessonSource" class="raw-meta"></div>
-        <div id="lessonRuleBox" class="raw-meta" hidden></div>
+      <div id="lessonsList" class="raw-list"></div>
+      <div id="lessonDetail" hidden>
+        <div class="raw-detail-bar">
+          <button type="button" id="lessonBack" class="ghost">← รายการ</button>
+          <div class="raw-head-actions">
+            <button type="button" id="lessonEdit" class="ghost">แก้ไข</button>
+            <button type="button" id="lessonApprove" class="primary">อนุมัติ</button>
+            <button type="button" id="lessonDelete" class="danger">ลบ</button>
+          </div>
+        </div>
+        <div id="lessonView">
+          <div id="lessonMeta" class="raw-meta"></div>
+          <h3 id="lessonTitle" class="lesson-title"></h3>
+          <div id="lessonBody" class="lesson-body"></div>
+          <div id="lessonWhen" class="lesson-when"></div>
+          <div id="lessonSource" class="raw-meta"></div>
+          <div id="lessonRuleBox" class="raw-meta" hidden></div>
+        </div>
+        <form id="lessonForm" hidden>
+          <label>หัวข้อ<input id="lessonEditTitle" required maxlength="120"></label>
+          <label>บทเรียน<textarea id="lessonEditBody" rows="7" required></textarea></label>
+          <label>ใช้เมื่อไหร่<input id="lessonEditWhen" maxlength="300"></label>
+          <div class="row">
+            <label>tags (คั่นด้วย ,)<input id="lessonEditTags"></label>
+            <label>กฎที่เกี่ยวข้อง (คั่นด้วย ,)<input id="lessonEditRules"></label>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" id="lessonCancelEdit">ยกเลิก</button>
+            <button type="submit" class="primary">บันทึก</button>
+          </div>
+        </form>
       </div>
-      <form id="lessonForm" hidden>
-        <label>หัวข้อ<input id="lessonEditTitle" required maxlength="120"></label>
-        <label>บทเรียน<textarea id="lessonEditBody" rows="7" required></textarea></label>
-        <label>ใช้เมื่อไหร่<input id="lessonEditWhen" maxlength="300"></label>
-        <div class="row">
-          <label>tags (คั่นด้วย ,)<input id="lessonEditTags"></label>
-          <label>กฎที่เกี่ยวข้อง (คั่นด้วย ,)<input id="lessonEditRules"></label>
-        </div>
-        <div class="dialog-actions">
-          <button type="button" id="lessonCancelEdit">ยกเลิก</button>
-          <button type="submit" class="primary">บันทึก</button>
-        </div>
-      </form>
-    </div>
-    <div class="dialog-actions">
-      <button type="button" id="closeLessons">ปิด</button>
+      <div class="dialog-actions vf-foot">
+        <button type="button" id="closeLessons">ปิด</button>
+      </div>
     </div>
   </dialog>
 
-  <dialog id="approveDialog">
-    <form id="approveForm" method="dialog">
-      <h2>อนุมัติเป็นกฎ</h2>
-      <p class="hint">การ์ดจะยังไม่ถูกบันทึกเป็นกฎจนกว่าคุณกดอนุมัติ. กดแล้วระบบจะสร้างไฟล์ใน rules/ และเพิ่มในสารบัญให้อัตโนมัติ.</p>
-      <label>ชื่อไฟล์กฎ (a-z, 0-9, -)<input id="approveFile" required pattern="[a-z0-9][a-z0-9._\-]*" autocomplete="off" placeholder="lesson-20261229-1537"></label>
-      <label>หัวข้อกฎ<input id="approveTitle" required maxlength="120"></label>
-      <div class="row">
-        <label>priority<input id="approvePriority" type="number" value="20" min="1" max="100"></label>
-        <label>tags (คั่นด้วย ,)<input id="approveTags"></label>
-      </div>
-      <p class="hint" id="approvePreview"></p>
-      <div id="approveStatus" class="status"></div>
-      <div class="dialog-actions">
-        <button type="button" id="cancelApprove">ยกเลิก</button>
-        <button type="submit" class="primary">อนุมัติและบันทึกเป็นกฎ</button>
+  <dialog id="approveDialog" class="vf">
+    <form id="approveForm" method="dialog" class="vf-form">
+      <header class="vf-head">
+        <span class="vf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 12.5 10 17l9-10"/></svg></span>
+        <div class="vf-head-text">
+          <h2>อนุมัติเป็นกฎ</h2>
+          <div class="vf-sub">สร้างไฟล์ใน rules/ และเพิ่มในสารบัญให้อัตโนมัติ</div>
+        </div>
+      </header>
+      <div class="vf-body">
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">1</span><label class="vf-label" for="approveFile">ชื่อไฟล์กฎ (a-z, 0-9, -)</label></div>
+          <input id="approveFile" required pattern="[a-z0-9][a-z0-9._\-]*" autocomplete="off" placeholder="lesson-20261229-1537">
+        </section>
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">2</span><label class="vf-label" for="approveTitle">หัวข้อกฎ</label></div>
+          <input id="approveTitle" required maxlength="120">
+        </section>
+        <section class="vf-card">
+          <div class="vf-card-head"><span class="vf-step">3</span><span class="vf-label">รายละเอียด</span></div>
+          <div class="row">
+            <label>priority<input id="approvePriority" type="number" value="20" min="1" max="100"></label>
+            <label>tags (คั่นด้วย ,)<input id="approveTags"></label>
+          </div>
+          <p class="hint" id="approvePreview"></p>
+        </section>
+        <div id="approveStatus" class="status"></div>
+        <div class="dialog-actions">
+          <button type="button" id="cancelApprove">ยกเลิก</button>
+          <button type="submit" class="primary">อนุมัติและบันทึกเป็นกฎ</button>
+        </div>
       </div>
     </form>
   </dialog>
 
-  <dialog id="storageDialog">
-    <form id="storageForm" method="dialog">
-      <h2>ที่เก็บคลังดิบ</h2>
-      <p class="hint">เลือกว่าจะเก็บงานไว้ในเครื่องนี้ หรือ Google Drive. ข้อมูลลับถูกลบก่อนบันทึกทุกครั้ง.</p>
-      <div class="seg" role="radiogroup">
-        <label><input type="radio" name="loc" value="local"> ในเครื่อง (local)</label>
-        <label><input type="radio" name="loc" value="gdrive"> Google Drive</label>
-      </div>
-      <p class="hint" id="localInfo"></p>
-      <div id="gdriveFields" hidden>
-        <div class="gdrive-guide-row">
-          <button type="button" id="storageGuideBtn" class="link-btn">คู่มือ Google Drive แบบทีละขั้น (สำหรับมือใหม่)</button>
-          <span class="hint">8 ขั้นตอน + วิธีแก้ปัญหา</span>
+  <dialog id="storageDialog" class="vf">
+    <form id="storageForm" method="dialog" class="vf-form">
+      <header class="vf-head">
+        <span class="vf-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h16v11H4zM3 4h18v4H3zM9 12h6"/></svg></span>
+        <div class="vf-head-text">
+          <h2>ที่เก็บคลังดิบ</h2>
+          <div class="vf-sub">ในเครื่อง หรือ Google Drive · ข้อมูลลับถูกลบก่อนบันทึก</div>
         </div>
-        <ol class="hint-steps">
-          <li>สร้างโฟลเดอร์ใน Google Drive แล้วคัดลอก Folder ID (ส่วนท้าย URL <code>/folders/...</code>)</li>
-          <li>เปิด Google Drive API ในโปรเจกต์ Google Cloud</li>
-          <li>สร้าง Service account → สร้างคีย์ JSON → ดาวน์โหลดไฟล์</li>
-          <li>แชร์โฟลเดอร์ให้อีเมล service account (สิทธิ์ Editor)</li>
-          <li>วาง Folder ID + คีย์ JSON ด้านล่าง → กด “ทดสอบ” → “บันทึก”</li>
-        </ol>
-        <label>Google Drive Folder ID (หรือ URL ของโฟลเดอร์)
-          <input id="gdriveFolder" autocomplete="off" placeholder="https://drive.google.com/drive/folders/...">
-        </label>
-        <label>Service account JSON
-          <input id="gdriveKeyFile" type="file" accept=".json,application/json">
-        </label>
-        <label>หรือวาง JSON
-          <textarea id="gdriveKey" rows="5" spellcheck="false" placeholder='{"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."}'></textarea>
-          <span id="gdriveKeyHint" class="hint"></span>
-        </label>
-        <p class="hint">คีย์เก็บฝั่งเซิร์ฟเวอร์ที่ config/storage.json และไม่ส่งกลับมาที่หน้าเว็บ — ถ้าเคยบันทึกคีย์แล้ว เว้นช่องคีย์ว่างได้.</p>
-      </div>
-      <div id="storageStatus" class="status"></div>
-      <div class="dialog-actions">
-        <button type="button" id="storageTest">ทดสอบ</button>
-        <button type="button" id="cancelStorage">ยกเลิก</button>
-        <button type="submit" class="primary">บันทึก</button>
+      </header>
+      <div class="vf-body">
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="loc" value="local"> ในเครื่อง (local)</label>
+          <label><input type="radio" name="loc" value="gdrive"> Google Drive</label>
+        </div>
+        <p class="hint" id="localInfo"></p>
+        <div id="gdriveFields" hidden>
+          <div class="gdrive-guide-row">
+            <button type="button" id="storageGuideBtn" class="link-btn">คู่มือ Google Drive แบบทีละขั้น (สำหรับมือใหม่)</button>
+          </div>
+          <section class="vf-card">
+            <div class="vf-card-head"><span class="vf-step">1</span><span class="vf-label">ตั้งค่า Google Drive</span></div>
+            <ol class="hint-steps">
+              <li>คัดลอก Folder ID จาก URL ของโฟลเดอร์ (<code>/folders/...</code>)</li>
+              <li>สร้าง Service account → ดาวน์โหลดคีย์ JSON</li>
+              <li>แชร์โฟลเดอร์ให้อีเมล service account (สิทธิ์ Editor)</li>
+            </ol>
+            <label>Google Drive Folder ID (หรือ URL ของโฟลเดอร์)
+              <input id="gdriveFolder" autocomplete="off" placeholder="https://drive.google.com/drive/folders/...">
+            </label>
+            <label>Service account JSON
+              <input id="gdriveKeyFile" type="file" accept=".json,application/json">
+            </label>
+            <label>หรือวาง JSON
+              <textarea id="gdriveKey" rows="5" spellcheck="false" placeholder='{"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."}'></textarea>
+              <span id="gdriveKeyHint" class="hint"></span>
+            </label>
+            <p class="hint">คีย์เก็บฝั่งเซิร์ฟเวอร์ · เว้นว่างได้ถ้าเคยบันทึกแล้ว</p>
+          </section>
+        </div>
+        <div id="storageStatus" class="status"></div>
+        <div class="dialog-actions">
+          <button type="button" id="storageTest">ทดสอบ</button>
+          <button type="button" id="cancelStorage">ยกเลิก</button>
+          <button type="submit" class="primary">บันทึก</button>
+        </div>
       </div>
     </form>
   </dialog>

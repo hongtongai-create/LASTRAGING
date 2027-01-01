@@ -932,7 +932,7 @@ function renderKeyHelp() {
   const box = $('modelKeyHelp');
   box.innerHTML = '';
   const help = p.needsKey
-    ? '1) กดลิงก์ด้านล่างเพื่อไปสร้างคีย์ที่เว็บผู้ให้บริการ  2) คัดลอกคีย์มาวางในช่อง API key  3) ระบบจะดึงรายการโมเดลให้อัตโนมัติ'
+    ? '1) สร้างคีย์ที่เว็บผู้ให้บริการ  2) วางในช่อง API key  3) ระบบดึงโมเดลให้อัตโนมัติ'
     : p.keyNote || '';
   if (help) {
     const step = document.createElement('div');
@@ -1502,7 +1502,7 @@ function setLessonsStatus(text, isError = false) {
 
 function renderLessonsInfo() {
   $('lessonsInfo').textContent =
-    `ทั้งหมด ${lessonCounts.total} ใบ · ฉบับร่าง ${lessonCounts.draft} · อนุมัติแล้ว ${lessonCounts.approved} · เก็บที่ config/lessons/ (ไม่อยู่ใน git)`;
+    `ทั้งหมด ${lessonCounts.total} ใบ · ฉบับร่าง ${lessonCounts.draft} · อนุมัติแล้ว ${lessonCounts.approved}`;
 }
 
 function renderLessonsList() {
@@ -1878,7 +1878,7 @@ function renderAutoBackupInfo(s) {
     lines.push('สถานะ: เปิดอยู่ — ยังไม่มีการสำรอง');
   }
   lines.push(
-    `มีข้อมูลใหม่แล้วสำรองทันที (กฎ/เอกสารอ้างอิงใหม่, บทเรียนใหม่, งานใหม่ในคลังดิบ) และสำรองซ้ำทุก ${s.intervalDays} วัน · เก็บย้อนหลัง ${s.maxKeep} ชุดล่าสุด`,
+    `สำรองทันทีเมื่อมีข้อมูลใหม่ · ซ้ำทุก ${s.intervalDays} วัน · เก็บย้อนหลัง ${s.maxKeep} ชุด`,
   );
   $('autoBackupInfo').textContent = lines.join('\n');
 }
@@ -1892,7 +1892,7 @@ function fillAutoBackupForm(s) {
   $('abPartRawLabel').textContent = s.rawOnGdrive
     ? 'คลังดิบในเครื่อง (ข้ามเพราะเก็บบน Google Drive)'
     : 'คลังดิบในเครื่อง';
-  $('autoBackupDirHint').textContent = `เว้นว่างเพื่อใช้ค่าเริ่มต้น: ${s.defaultDir || '~/LASTRAGING-backups'} — ต้องอยู่นอกโฟลเดอร์โปรเจกต์`;
+  $('autoBackupDirHint').textContent = `เว้นว่าง = ${s.defaultDir || '~/LASTRAGING-backups'} (ต้องอยู่นอกโฟลเดอร์โปรเจกต์)`;
   renderAutoBackupInfo(s);
 }
 
