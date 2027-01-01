@@ -384,6 +384,25 @@ dialog.wide { width: min(880px, 96vw); }
 .seg input { margin: 0; }
 #gdriveKeyFile { padding: 6px; }
 
+/* --- Automatic full backups --- */
+dialog label.check-row { flex-direction: row; align-items: center; gap: 8px; color: #1c2430; font-weight: 600; cursor: pointer; }
+dialog label.check-row input { width: 18px; height: 18px; margin: 0; padding: 0; accent-color: #2563eb; }
+.auto-backup-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 8px 12px 10px;
+  margin: 0 0 10px;
+}
+.auto-backup-parts legend { font-size: 13px; color: #475569; padding: 0 6px; }
+dialog .auto-backup-parts label { flex-direction: row; align-items: center; gap: 6px; margin: 0; color: #1c2430; cursor: pointer; }
+dialog .auto-backup-parts input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: #2563eb; }
+#autoBackupInfo { white-space: pre-line; }
+#autoBackupStatus:empty { display: none; }
+dialog .hint, #autoBackupDirHint, #autoBackupInfo, #autoBackupStatus { overflow-wrap: anywhere; }
+
 /* --- Lesson cards (บทเรียน) --- */
 .lesson-filter { margin-top: 12px; }
 .lesson-badge { flex: none; align-self: flex-start; }
@@ -410,6 +429,159 @@ button.raw-chip { font-family: inherit; cursor: pointer; }
 button.raw-chip:hover { filter: brightness(0.96); }
 button.raw-chip.lesson-job-link { background: #e4edff; color: #1d4ed8; border-color: #bfd3f8; }
 button.raw-chip.lesson-rule-link { background: #e7f7ec; color: #166534; border-color: #bfe5cb; }
+
+/* --- In-app bootcamp guide --- */
+.topbar button.guide-btn { border-color: rgba(147, 197, 253, 0.6); background: rgba(96, 165, 250, 0.2); font-weight: 600; }
+.topbar button.guide-btn:hover { background: rgba(96, 165, 250, 0.32); }
+button.guide-pulse { animation: guide-pulse 1.8s ease-in-out infinite; }
+@keyframes guide-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(147, 197, 253, 0.7); }
+  50% { box-shadow: 0 0 0 7px rgba(147, 197, 253, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.guide-pulse { animation: none; }
+}
+dialog.welcome-dialog { width: min(560px, 94vw); border-top: 6px solid #2563eb; }
+.welcome-badge { display: inline-block; font-size: 12px; font-weight: 700; color: #1d4ed8; background: #e4edff; border-radius: 999px; padding: 3px 10px; margin-bottom: 8px; }
+.welcome-dialog h2 { font-size: 21px; }
+.welcome-dialog p { margin: 0 0 12px; color: #334155; line-height: 1.65; font-size: 14px; }
+.welcome-pointer { display: flex; gap: 10px; align-items: flex-start; background: #eff6ff; border: 1px solid #bfd3f8; border-radius: 12px; padding: 10px 12px; color: #1e3a8a; font-size: 14px; line-height: 1.55; margin-bottom: 10px; }
+.wp-arrow { font-size: 20px; line-height: 1.2; flex: none; }
+.welcome-list { margin: 0 0 4px; padding-left: 22px; color: #475569; font-size: 13.5px; line-height: 1.7; }
+
+button.link-btn { border: none; background: none; color: #1d4ed8; padding: 4px 2px; font-size: 13px; font-weight: 600; text-decoration: underline; border-radius: 6px; }
+button.link-btn:hover { background: none; color: #1e40af; }
+
+dialog.guide-dialog { padding: 0; overflow: hidden; width: min(1040px, 97vw); border-radius: 18px; }
+dialog.guide-dialog[open] { display: flex; flex-direction: column; max-height: 92dvh; }
+.guide-head { flex: none; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid #e6ecf5; background: linear-gradient(120deg, #0f1b35, #1d3160 60%, #24407d); color: #fff; }
+.guide-head h2 { margin: 0 0 8px; font-size: 19px; color: #fff; }
+.guide-head button.ghost { background: rgba(255, 255, 255, 0.1); color: #e8eefc; border-color: rgba(255, 255, 255, 0.25); border-radius: 999px; flex: none; }
+.guide-head button.ghost:hover { background: rgba(255, 255, 255, 0.2); }
+.guide-head-main { min-width: 0; }
+.guide-progress-row { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; color: #c7d5f0; }
+#guideProgress { font-weight: 700; color: #fff; }
+.guide-progress-track { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); margin-top: 7px; overflow: hidden; max-width: 420px; }
+#guideProgressBar { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #60a5fa, #a7f3d0); transition: width 220ms ease; }
+.guide-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 255px minmax(0, 1fr); overflow: hidden; }
+.guide-nav { border-right: 1px solid #e6ecf5; padding: 12px 10px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; background: #fbfcff; }
+.guide-nav-item { display: flex; align-items: flex-start; gap: 8px; text-align: left; border: 1px solid transparent; background: none; border-radius: 10px; padding: 8px 9px; font-size: 13px; line-height: 1.4; color: #334155; }
+.guide-nav-item:hover { background: #eef4fd; }
+.guide-nav-item.active { background: #e4edff; border-color: #bfd3f8; color: #14213d; font-weight: 600; }
+.gn-num { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: #fff; border: 1px solid #c9d2de; color: #475569; }
+.guide-nav-item.active .gn-num { background: #2563eb; border-color: #2563eb; color: #fff; }
+.guide-nav-item.done .gn-num { background: #16a34a; border-color: #16a34a; color: #fff; }
+.gn-title { overflow-wrap: anywhere; padding-top: 1px; }
+.guide-lesson { padding: 20px 26px 24px; overflow-y: auto; min-width: 0; }
+.guide-kicker { font-size: 12px; font-weight: 700; color: #2563eb; margin-bottom: 4px; }
+.guide-lesson-title { margin: 0 0 12px; font-size: 21px; line-height: 1.35; color: #14213d; }
+.guide-lesson-body { font-size: 14.5px; line-height: 1.75; color: #263142; overflow-wrap: anywhere; }
+.guide-lesson-body p { margin: 10px 0; }
+.guide-lesson-body h4 { margin: 18px 0 6px; font-size: 15.5px; color: #1d3160; }
+.guide-lesson-body ul, .guide-lesson-body ol { margin: 8px 0 12px; padding-left: 24px; }
+.guide-lesson-body li { margin: 5px 0; }
+.guide-steps li { margin: 7px 0; }
+.guide-lesson-body code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; background: #eef2f7; border-radius: 6px; padding: 2px 6px; overflow-wrap: anywhere; }
+.guide-lesson-body pre { background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 12px 14px; overflow-x: auto; margin: 10px 0; font-size: 12.5px; line-height: 1.6; }
+.guide-lesson-body pre code { background: none; padding: 0; color: inherit; font-size: 12.5px; }
+.guide-lesson-body a { color: #2563eb; font-weight: 600; overflow-wrap: anywhere; }
+.guide-tip { background: #eff6ff; border: 1px solid #bfd3f8; border-left: 4px solid #3b82f6; border-radius: 0 10px 10px 0; padding: 9px 12px; margin: 12px 0; font-size: 13.5px; color: #1e3a8a; }
+.guide-warn { background: #fff7e6; border: 1px solid #f5d9a8; border-left: 4px solid #f59e0b; border-radius: 0 10px 10px 0; padding: 9px 12px; margin: 12px 0; font-size: 13.5px; color: #7c4a03; }
+.guide-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 4px; }
+.guide-actions button { padding: 8px 13px; font-size: 13.5px; }
+.guide-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 20px; padding-top: 14px; border-top: 1px solid #e6ecf5; }
+.guide-foot button { padding: 8px 13px; font-size: 13.5px; }
+.guide-foot .guide-done { color: #475569; }
+.guide-foot .guide-done.active { background: #e7f7ec; border-color: #bfe5cb; color: #166534; font-weight: 600; }
+
+/* --- Visual-first guide layout --- */
+.guide-kicker { display: inline-block; background: #e4edff; color: #1d4ed8; border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 800; margin-bottom: 6px; }
+.guide-hero { background: linear-gradient(135deg, #eff6ff, #eef2ff); border: 1px solid #dbe6fb; border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+.guide-hero p { margin: 0; font-size: 14px; line-height: 1.65; color: #1e3a8a; }
+.guide-hero .guide-hero-sub { margin-top: 4px; font-size: 13px; color: #475569; }
+.guide-count { display: inline-block; font-size: 11.5px; font-weight: 700; color: #1d4ed8; background: #e4edff; border-radius: 999px; padding: 2px 9px; margin-left: 6px; vertical-align: middle; }
+.guide-lesson-body h4 { display: flex; align-items: center; gap: 7px; margin: 20px 0 8px; padding-bottom: 5px; border-bottom: 1px dashed #dbe4f0; font-size: 14px; font-weight: 800; color: #14213d; }
+.guide-lesson-body h4::before { content: ''; flex: none; width: 4px; height: 15px; border-radius: 999px; background: linear-gradient(180deg, #4f8dfb, #2563eb); }
+.guide-feature-grid { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.guide-lesson-body ul.guide-feature-grid li { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 10px 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 2px 8px rgba(15, 27, 53, 0.04); }
+.gf-ico { flex: none; width: 32px; height: 32px; display: grid; place-items: center; font-size: 17px; border-radius: 10px; background: #eef4ff; }
+.guide-feature-grid strong { display: block; font-size: 13.5px; color: #14213d; }
+.guide-feature-grid small { display: block; font-size: 12px; color: #64748b; line-height: 1.5; margin-top: 1px; }
+.guide-chapters { list-style: none; margin: 8px 0 14px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.guide-chapters li { margin: 0; }
+.guide-chapters button { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 9px 11px; font-size: 13px; line-height: 1.4; color: #263142; box-shadow: 0 2px 6px rgba(15, 27, 53, 0.04); }
+.guide-chapters button:hover { border-color: #bfd3f8; background: #f7faff; }
+.gc-num { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #e4edff; color: #1d4ed8; font-size: 12px; font-weight: 800; }
+.gc-title { overflow-wrap: anywhere; }
+.guide-lesson-body ul.guide-check-list { list-style: none; margin: 8px 0 14px; padding: 0; }
+.guide-lesson-body ul.guide-check-list li { position: relative; margin: 6px 0; padding-left: 26px; }
+.guide-check-list li::before { content: '✓'; position: absolute; left: 0; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: #e7f7ec; color: #16a34a; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.guide-lesson-body ol.guide-steps { list-style: none; counter-reset: gstep; margin: 8px 0 14px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+.guide-lesson-body ol.guide-steps li { counter-increment: gstep; position: relative; margin: 0; padding: 9px 12px 9px 46px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 13.5px; line-height: 1.55; box-shadow: 0 2px 6px rgba(15, 27, 53, 0.04); }
+.guide-lesson-body ol.guide-steps li::before { content: counter(gstep); position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, #4f8dfb, #2563eb); color: #fff; font-size: 12.5px; font-weight: 800; }
+.guide-lesson-body ul:not([class]) { list-style: none; margin: 8px 0 14px; padding: 0; }
+.guide-lesson-body ul:not([class]) li { position: relative; margin: 5px 0; padding-left: 18px; }
+.guide-lesson-body ul:not([class]) li::before { content: ''; position: absolute; left: 4px; top: 0.65em; width: 6px; height: 6px; border-radius: 50%; background: #60a5fa; }
+.guide-lesson-body pre { position: relative; padding-top: 28px; }
+.guide-lesson-body pre::before { content: '● ● ●'; position: absolute; top: 7px; left: 12px; font-size: 8px; letter-spacing: 3px; color: #64748b; }
+.guide-tip, .guide-warn { display: flex; gap: 8px; align-items: flex-start; }
+.guide-tip::before { content: 'i'; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; background: #2563eb; color: #fff; font-size: 12px; font-weight: 800; }
+.guide-warn::before { content: '!'; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; display: grid; place-items: center; background: #f59e0b; color: #fff; font-size: 12px; font-weight: 800; }
+
+/* --- Welcome sheet cards --- */
+.welcome-grid { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.welcome-grid li { display: flex; gap: 9px; align-items: flex-start; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 9px 11px; font-size: 13px; color: #263142; line-height: 1.45; box-shadow: 0 2px 6px rgba(15, 27, 53, 0.04); }
+.welcome-grid strong { display: block; font-size: 13.5px; color: #14213d; }
+.welcome-grid small { display: block; font-size: 11.5px; color: #64748b; line-height: 1.45; margin-top: 1px; }
+.wg-num { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(180deg, #4f8dfb, #2563eb); color: #fff; font-size: 12px; font-weight: 800; }
+
+/* --- Model provider templates & key check --- */
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.field-label { font-size: 13px; color: #475569; font-weight: 600; }
+.provider-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin: 2px 0 4px; }
+.provider-card { display: flex; flex-direction: row; align-items: flex-start; gap: 7px; margin: 0; padding: 9px 10px; border: 1px solid #d7dfea; border-radius: 12px; background: #fff; cursor: pointer; color: #1c2430; }
+.provider-card:hover { border-color: #bfd3f8; background: #f7faff; }
+.provider-card.active { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16); }
+.provider-card input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; padding: 0; accent-color: #2563eb; }
+.pc-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pc-name { font-weight: 600; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
+.pc-desc { font-size: 11.5px; color: #64748b; line-height: 1.35; overflow-wrap: anywhere; }
+dialog .row.key-row { flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.key-row input { flex: 1 1 180px; min-width: 0; }
+.key-row button { flex: 0 0 auto; white-space: nowrap; }
+#modelKeyHint, .model-key-help { font-size: 12.5px; color: #64748b; line-height: 1.55; overflow-wrap: anywhere; }
+#modelKeyHint:empty, .model-key-help:empty { display: none; }
+.model-key-help { color: #475569; }
+.model-key-help .mkh-steps { margin: 0 0 3px; }
+.model-key-help a.key-link { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: #1d4ed8; text-decoration: none; background: #eef4ff; border: 1px solid #bfd3f8; border-radius: 999px; padding: 4px 11px; margin-top: 3px; overflow-wrap: anywhere; }
+.model-key-help a.key-link:hover { background: #e0ecff; text-decoration: underline; }
+.model-actions { align-items: center; }
+.model-actions .spacer { flex: 1; }
+.model-actions button.link-btn { margin-right: auto; }
+
+/* --- Google Drive quick steps in storage dialog --- */
+.gdrive-guide-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 2px 0 6px; }
+.gdrive-guide-row .hint { margin: 0; }
+.hint-steps { margin: 0 0 12px; padding-left: 20px; font-size: 12.5px; color: #475569; line-height: 1.65; }
+.hint-steps li { margin: 2px 0; }
+.hint-steps code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; background: #eef2f7; border-radius: 5px; padding: 1px 4px; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .guide-head { padding: 14px 14px 10px; }
+  .guide-head h2 { font-size: 16.5px; }
+  .guide-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .guide-nav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid #e6ecf5; padding: 8px 10px; gap: 6px; }
+  .guide-nav-item { flex: none; max-width: 190px; padding: 6px 9px; font-size: 12.5px; }
+  .gn-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .guide-lesson { padding: 14px 14px 20px; }
+  .guide-lesson-title { font-size: 18px; }
+  .guide-lesson-body { font-size: 14px; }
+  .guide-foot button { flex: 1 1 auto; }
+  .guide-feature-grid, .guide-chapters, .welcome-grid { grid-template-columns: 1fr; }
+  .provider-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .key-row button { flex: 1 1 100%; }
+  .model-actions .spacer { display: none; }
+  .model-actions button.link-btn { flex: 1 1 100%; text-align: left; }
+}
 
 /* --- Vault lock screen (6-digit PIN) --- */
 .lock {

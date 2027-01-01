@@ -19,9 +19,15 @@ import {
 } from '../lib/rules.mjs';
 import { refContentType } from '../lib/refs.mjs';
 import { importRules } from '../lib/import.mjs';
-import { publicSettings, saveSettings, listModels, testModel } from '../lib/model-settings.mjs';
+import { publicSettings, saveSettings, listModels, testModel, checkKey } from '../lib/model-settings.mjs';
 import { saveJob, listJobs, getJob, deleteJob, deleteAllJobs, purgeExpired, rawInfo } from '../lib/raw.mjs';
 import { publicStorage, saveStorage, testStorage } from '../lib/storage.mjs';
+import {
+  getAutoBackupState,
+  saveAutoBackupConfig,
+  runManualAutoBackup,
+  startAutoBackupScheduler,
+} from '../lib/auto-backup.mjs';
 import { listLessons, updateLesson, approveLesson, deleteLesson, screenRaw } from '../lib/lessons.mjs';
 import {
   isPinSet,
@@ -232,6 +238,10 @@ async function handleApi(req, res, url) {
       const models = await listModels(body);
       return sendJson(res, 200, { models });
     }
+    if (method === 'POST' && parts.length === 4 && parts[3] === 'check') {
+      const body = await readBody(req);
+      return sendJson(res, 200, await checkKey(body));
+    }
     if (method === 'POST' && parts.length === 4 && parts[3] === 'test') {
       const body = await readBody(req);
       const result = await testModel(body);
@@ -336,6 +346,20 @@ async function handleApi(req, res, url) {
     }
   }
 
+  if (parts[1] === 'settings' && parts[2] === 'backup') {
+    if (method === 'GET' && parts.length === 3) {
+      return sendJson(res, 200, getAutoBackupState());
+    }
+    if (method === 'PUT' && parts.length === 3) {
+      const body = await readBody(req);
+      return sendJson(res, 200, await saveAutoBackupConfig(body));
+    }
+    if (method === 'POST' && parts.length === 4 && parts[3] === 'run') {
+      const body = await readBody(req);
+      return sendJson(res, 200, await runManualAutoBackup(body));
+    }
+  }
+
   if (method === 'GET' && parts[1] === 'health') {
     return sendJson(res, 200, { ok: true });
   }
@@ -389,3 +413,4 @@ async function runPurge() {
 }
 runPurge();
 setInterval(runPurge, 24 * 60 * 60 * 1000).unref();
+startAutoBackupScheduler();

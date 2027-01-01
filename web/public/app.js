@@ -848,15 +848,107 @@ $('importForm').addEventListener('submit', async (e) => {
 const modelDialog = $('modelDialog');
 let modelProviders = [];
 let modelsTimer = null;
+let selectedProviderId = '';
+let keyCheckOk = false;
+let keyCheckSignature = '';
+let modelsSeq = 0;
+let savedKeyMeta = { hasKey: false, provider: '', baseUrl: '' };
 
 function currentProvider() {
-  return modelProviders.find((p) => p.id === $('modelProvider').value) || modelProviders[0] || { defaultUrl: '', needsKey: true };
+  return modelProviders.find((p) => p.id === selectedProviderId) || modelProviders[0] || { defaultUrl: '', needsKey: true };
+}
+
+function trimUrl(url) {
+  return String(url || '').trim().replace(/\/+$/, '');
+}
+
+function modelSignature() {
+  const p = currentProvider();
+  return `${p.id}|${$('modelBaseUrl').value.trim()}|${$('modelApiKey').value.trim()}`;
+}
+
+function resetKeyCheck() {
+  keyCheckOk = false;
+  keyCheckSignature = '';
+}
+
+// True when the key field is empty but a saved key matches this provider and URL.
+function usingSavedKey(prov = currentProvider()) {
+  return (
+    !$('modelApiKey').value.trim() &&
+    savedKeyMeta.hasKey &&
+    prov.id === savedKeyMeta.provider &&
+    trimUrl($('modelBaseUrl').value) === trimUrl(savedKeyMeta.baseUrl)
+  );
 }
 
 function setModelStatus(text, isError = false) {
   const el = $('modelStatus');
   el.textContent = text;
   el.className = isError ? 'status error' : 'status';
+}
+
+function renderProviderCards() {
+  const wrap = $('providerCards');
+  wrap.innerHTML = '';
+  for (const p of modelProviders) {
+    const card = document.createElement('label');
+    card.className = 'provider-card' + (p.id === selectedProviderId ? ' active' : '');
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'providerCard';
+    input.value = p.id;
+    input.checked = p.id === selectedProviderId;
+    input.addEventListener('change', () => {
+      if (!input.checked) return;
+      selectedProviderId = p.id;
+      onProviderChange();
+    });
+    const text = document.createElement('span');
+    text.className = 'pc-text';
+    const name = document.createElement('span');
+    name.className = 'pc-name';
+    name.textContent = p.label;
+    const desc = document.createElement('span');
+    desc.className = 'pc-desc';
+    desc.textContent = p.description || '';
+    text.append(name, desc);
+    card.append(input, text);
+    wrap.append(card);
+  }
+}
+
+function syncProviderCards() {
+  for (const card of $('providerCards').querySelectorAll('.provider-card')) {
+    const input = card.querySelector('input');
+    const active = Boolean(input && input.value === selectedProviderId);
+    card.classList.toggle('active', active);
+    if (input) input.checked = active;
+  }
+}
+
+function renderKeyHelp() {
+  const p = currentProvider();
+  const box = $('modelKeyHelp');
+  box.innerHTML = '';
+  const help = p.needsKey
+    ? '1) กดลิงก์ด้านล่างเพื่อไปสร้างคีย์ที่เว็บผู้ให้บริการ  2) คัดลอกคีย์มาวางในช่อง API key  3) ระบบจะดึงรายการโมเดลให้อัตโนมัติ'
+    : p.keyNote || '';
+  if (help) {
+    const step = document.createElement('div');
+    step.className = 'mkh-steps';
+    step.textContent = help;
+    box.append(step);
+  }
+  if (p.keyUrl) {
+    const a = document.createElement('a');
+    a.className = 'key-link';
+    a.href = p.keyUrl;
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    a.textContent = `${p.keyLabel || 'ไปขอ API key'} →`;
+    box.append(a);
+  }
 }
 
 function fillModelOptions(models, selected = '') {
@@ -880,30 +972,73 @@ function fillModelOptions(models, selected = '') {
   sel.value = selected && list.includes(selected) ? selected : list[0];
 }
 
-async function fetchModels() {
+function requestKeyCheck(prov, baseUrl, apiKey, model) {
+  return api('/api/settings/model/check', {
+    method: 'POST',
+    body: JSON.stringify({ provider: prov.id, baseUrl, apiKey, model }),
+  });
+}
+
+// One check path for auto-fetch, the refresh button and the check button.
+// mode: 'auto' is silent when the form is not ready, 'check' shows the timing detail.
+const KEY_CHECK_MODE = {
+  auto: {
+    button: 'modelRefresh',
+    loading: 'กำลังตรวจคีย์และดึงรายการโมเดลให้อัตโนมัติ…',
+    missingUrl: '',
+    missingKey: '',
+  },
+  refresh: {
+    button: 'modelRefresh',
+    loading: 'กำลังตรวจคีย์และดึงรายการโมเดล…',
+    missingUrl: 'กรอก URL ของ API ก่อน',
+    missingKey: 'กรอก API key ที่ถูกต้องก่อน แล้วระบบจะดึงรายการโมเดลให้อัตโนมัติ',
+  },
+  check: {
+    button: 'modelCheckKey',
+    loading: 'กำลังตรวจคีย์กับเซิร์ฟเวอร์ผู้ให้บริการ…',
+    missingUrl: 'กรอก URL ของ API ก่อน',
+    missingKey: 'กรอก API key ก่อน แล้วกดตรวจคีย์',
+  },
+};
+
+async function verifyKey(mode = 'auto') {
+  const cfg = KEY_CHECK_MODE[mode] || KEY_CHECK_MODE.auto;
   const prov = currentProvider();
   const apiKey = $('modelApiKey').value.trim();
-  if (prov.needsKey && apiKey.length < 8) {
-    setModelStatus('กรอก API key ก่อน แล้วระบบจะดึงรายการโมเดลให้อัตโนมัติ', true);
+  const baseUrl = $('modelBaseUrl').value.trim();
+  if (!baseUrl) {
+    if (cfg.missingUrl) setModelStatus(cfg.missingUrl, true);
     return;
   }
-  const btn = $('modelRefresh');
+  if (prov.needsKey && apiKey.length < 8 && !usingSavedKey(prov)) {
+    if (cfg.missingKey) setModelStatus(cfg.missingKey, true);
+    return;
+  }
+  const mySig = modelSignature();
+  const seq = ++modelsSeq;
+  const btn = $(cfg.button);
   btn.disabled = true;
-  setModelStatus('กำลังดึงรายการโมเดล…');
+  setModelStatus(cfg.loading);
   try {
-    const data = await api('/api/settings/model/models', {
-      method: 'POST',
-      body: JSON.stringify({
-        provider: prov.id,
-        baseUrl: $('modelBaseUrl').value.trim(),
-        apiKey,
-      }),
-    });
-    const keep = $('modelName').value;
-    fillModelOptions(data.models, keep);
-    setModelStatus(`พบ ${data.models.length} โมเดล — เลือกจากรายการได้เลย`);
+    const data = await requestKeyCheck(prov, baseUrl, apiKey, $('modelName').value);
+    if (seq !== modelsSeq || mySig !== modelSignature()) return;
+    const models = Array.isArray(data.models) ? data.models : [];
+    if (models.length) fillModelOptions(models, $('modelName').value);
+    keyCheckOk = true;
+    keyCheckSignature = mySig;
+    if (mode === 'check') {
+      const note = data.note ? ` (${data.note})` : '';
+      setModelStatus(`คีย์ใช้ได้ — พบ ${data.count} โมเดล ใน ${data.ms} ms${note}. เลือกโมเดลแล้วกด “ทดสอบ” หรือ “บันทึก” ได้เลย`);
+    } else if (models.length) {
+      setModelStatus(`คีย์ใช้ได้ — พบ ${models.length} โมเดล เลือกจากรายการได้เลย`);
+    } else {
+      setModelStatus('คีย์ใช้ได้ แต่ไม่พบโมเดลในบัญชีนี้ — ตรวจสอบสิทธิ์ของคีย์หรือเพิ่มโมเดลก่อน');
+    }
   } catch (err) {
-    setModelStatus(err.message, true);
+    if (seq !== modelsSeq) return;
+    if (mySig === modelSignature()) resetKeyCheck();
+    setModelStatus(`ตรวจคีย์ไม่ผ่าน: ${err.message}`, true);
   } finally {
     btn.disabled = false;
   }
@@ -911,31 +1046,50 @@ async function fetchModels() {
 
 function maybeAutoFetchModels() {
   const prov = currentProvider();
-  if (!prov.needsKey || $('modelApiKey').value.trim().length >= 8) fetchModels();
+  if (!$('modelBaseUrl').value.trim()) return;
+  if (!prov.needsKey || $('modelApiKey').value.trim().length >= 8 || usingSavedKey(prov)) {
+    verifyKey('auto');
+  }
+}
+
+function scheduleAutoFetch(delay = 700) {
+  clearTimeout(modelsTimer);
+  const prov = currentProvider();
+  const key = $('modelApiKey').value.trim();
+  if (prov.needsKey && key.length < 8 && !usingSavedKey(prov)) return;
+  modelsTimer = setTimeout(() => verifyKey('auto'), delay);
+}
+
+function onProviderChange() {
+  const prov = currentProvider();
+  $('modelBaseUrl').value = prov.defaultUrl || '';
+  fillModelOptions([], '');
+  resetKeyCheck();
+  setModelStatus('');
+  syncProviderCards();
+  renderKeyHelp();
+  maybeAutoFetchModels();
 }
 
 async function openModelDialog() {
   try {
     const s = await api('/api/settings/model');
     modelProviders = s.providers || [];
-    const sel = $('modelProvider');
-    sel.innerHTML = '';
-    for (const p of modelProviders) {
-      const o = document.createElement('option');
-      o.value = p.id;
-      o.textContent = p.label;
-      sel.append(o);
-    }
-    sel.value = s.provider || 'openai';
-    $('modelBaseUrl').value = s.baseUrl || currentProvider().defaultUrl;
+    selectedProviderId = s.provider || 'openai';
+    if (!modelProviders.some((p) => p.id === selectedProviderId)) selectedProviderId = modelProviders[0] ? modelProviders[0].id : '';
+    savedKeyMeta = { hasKey: Boolean(s.hasKey), provider: s.provider || '', baseUrl: s.baseUrl || '' };
+    renderProviderCards();
+    $('modelBaseUrl').value = s.baseUrl || currentProvider().defaultUrl || '';
     $('modelApiKey').value = '';
     $('modelKeyHint').textContent = s.hasKey
       ? `บันทึกคีย์ไว้แล้ว (${s.keyHint}) — เว้นว่างเพื่อใช้คีย์เดิม`
       : 'ยังไม่ได้บันทึก API key';
     fillModelOptions(s.model ? [s.model] : [], s.model || '');
+    resetKeyCheck();
     setModelStatus('');
+    renderKeyHelp();
     modelDialog.showModal();
-    if (!s.hasKey) maybeAutoFetchModels();
+    maybeAutoFetchModels();
   } catch (err) {
     alert(err.message);
   }
@@ -943,22 +1097,28 @@ async function openModelDialog() {
 
 $('modelBtn').addEventListener('click', openModelDialog);
 $('cancelModel').addEventListener('click', () => modelDialog.close());
-
-$('modelProvider').addEventListener('change', () => {
-  $('modelBaseUrl').value = currentProvider().defaultUrl;
-  fillModelOptions([], '');
-  setModelStatus('');
-  maybeAutoFetchModels();
+$('modelDialog').addEventListener('close', () => clearTimeout(modelsTimer));
+$('modelRefresh').addEventListener('click', () => verifyKey('refresh'));
+$('modelCheckKey').addEventListener('click', () => verifyKey('check'));
+$('modelGuideLink').addEventListener('click', () => {
+  modelDialog.close();
+  openGuide('model');
 });
 
 $('modelApiKey').addEventListener('input', () => {
-  clearTimeout(modelsTimer);
-  if ($('modelApiKey').value.trim().length >= 8) {
-    modelsTimer = setTimeout(fetchModels, 800);
-  }
+  resetKeyCheck();
+  scheduleAutoFetch(700);
 });
 
-$('modelRefresh').addEventListener('click', fetchModels);
+$('modelApiKey').addEventListener('paste', () => {
+  resetKeyCheck();
+  scheduleAutoFetch(180);
+});
+
+$('modelBaseUrl').addEventListener('input', () => {
+  resetKeyCheck();
+  clearTimeout(modelsTimer);
+});
 
 $('modelTest').addEventListener('click', async () => {
   const prov = currentProvider();
@@ -990,19 +1150,50 @@ $('modelTest').addEventListener('click', async () => {
 
 $('modelForm').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const prov = currentProvider();
+  const baseUrl = $('modelBaseUrl').value.trim();
+  const typedKey = $('modelApiKey').value.trim();
+  if (!$('modelName').value) {
+    setModelStatus('เลือกโมเดลก่อนบันทึก', true);
+    return;
+  }
+  const submit = $('modelForm').querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
   try {
-    await api('/api/settings/model', {
-      method: 'PUT',
-      body: JSON.stringify({
-        provider: currentProvider().id,
-        baseUrl: $('modelBaseUrl').value.trim(),
-        apiKey: $('modelApiKey').value.trim(),
-        model: $('modelName').value,
-      }),
-    });
+    // Verify a newly pasted key before saving it.
+    if (typedKey && !(keyCheckOk && keyCheckSignature === modelSignature())) {
+      setModelStatus('กำลังตรวจคีย์ก่อนบันทึก…');
+      let r;
+      try {
+        r = await requestKeyCheck(prov, baseUrl, typedKey, $('modelName').value);
+      } catch (err) {
+        resetKeyCheck();
+        setModelStatus(`ตรวจคีย์ไม่ผ่าน: ${err.message} — ยังไม่บันทึก`, true);
+        return;
+      }
+      if (Array.isArray(r.models) && r.models.length && !r.models.includes($('modelName').value)) {
+        fillModelOptions(r.models, r.models[0]);
+      }
+      keyCheckOk = true;
+      keyCheckSignature = modelSignature();
+    }
+    try {
+      await api('/api/settings/model', {
+        method: 'PUT',
+        body: JSON.stringify({
+          provider: prov.id,
+          baseUrl,
+          apiKey: typedKey,
+          model: $('modelName').value,
+        }),
+      });
+    } catch (err) {
+      setModelStatus(`บันทึกไม่ผ่าน: ${err.message}`, true);
+      return;
+    }
     modelDialog.close();
-  } catch (err) {
-    setModelStatus(err.message, true);
+  } finally {
+    if (submit) submit.disabled = false;
   }
 });
 
@@ -1254,6 +1445,10 @@ function storagePayload() {
 
 $('storageBtn').addEventListener('click', openStorage);
 $('cancelStorage').addEventListener('click', () => storageDialog.close());
+$('storageGuideBtn').addEventListener('click', () => {
+  storageDialog.close();
+  openGuide('gdrive');
+});
 for (const r of document.querySelectorAll('input[name="loc"]')) r.addEventListener('change', syncStorageFields);
 
 $('gdriveKeyFile').addEventListener('change', async (e) => {
@@ -1646,6 +1841,330 @@ $('lessonDelete').addEventListener('click', async () => {
   }
 });
 
+// --- Automatic full backups ---
+const autoBackupDialog = $('autoBackupDialog');
+const AUTO_REASON_TH = {
+  first: 'สำรองครั้งแรก',
+  'new-data': 'ข้อมูลใหม่',
+  schedule: 'ตามกำหนด',
+  manual: 'สั่งเอง',
+};
+const AUTO_PARTS = ['rules', 'lessons', 'raw'];
+
+function setAutoBackupStatus(text, isError = false) {
+  const el = $('autoBackupStatus');
+  el.textContent = text;
+  el.className = isError ? 'status error' : 'status';
+}
+
+function autoBackupFormPayload() {
+  return {
+    enabled: $('autoBackupEnabled').checked,
+    dir: $('autoBackupDir').value.trim(),
+    intervalDays: Number($('autoBackupDays').value),
+    parts: AUTO_PARTS.filter((p) => $('abPart_' + p).checked),
+  };
+}
+
+function renderAutoBackupInfo(s) {
+  const lines = [];
+  if (!s.enabled) {
+    lines.push('สถานะ: ปิดอยู่');
+  } else if (s.lastBackupAt) {
+    const next = s.nextDueAt ? ` · ครบกำหนดครั้งถัดไป ${fmtDateTime(s.nextDueAt)}` : '';
+    const reason = AUTO_REASON_TH[s.lastBackupReason] || s.lastBackupReason || '-';
+    lines.push(`สำรองล่าสุด ${fmtDateTime(s.lastBackupAt)} (${reason}) → ${s.lastBackupPath || s.dir}${next}`);
+  } else {
+    lines.push('สถานะ: เปิดอยู่ — ยังไม่มีการสำรอง');
+  }
+  lines.push(
+    `มีข้อมูลใหม่แล้วสำรองทันที (กฎ/เอกสารอ้างอิงใหม่, บทเรียนใหม่, งานใหม่ในคลังดิบ) และสำรองซ้ำทุก ${s.intervalDays} วัน · เก็บย้อนหลัง ${s.maxKeep} ชุดล่าสุด`,
+  );
+  $('autoBackupInfo').textContent = lines.join('\n');
+}
+
+function fillAutoBackupForm(s) {
+  $('autoBackupEnabled').checked = Boolean(s.enabled);
+  $('autoBackupDir').value = s.dir || '';
+  $('autoBackupDir').placeholder = s.defaultDir || '~/LASTRAGING-backups';
+  $('autoBackupDays').value = String(s.intervalDays || 5);
+  for (const p of AUTO_PARTS) $('abPart_' + p).checked = (s.parts || []).includes(p);
+  $('abPartRawLabel').textContent = s.rawOnGdrive
+    ? 'คลังดิบในเครื่อง (ข้ามเพราะเก็บบน Google Drive)'
+    : 'คลังดิบในเครื่อง';
+  $('autoBackupDirHint').textContent = `เว้นว่างเพื่อใช้ค่าเริ่มต้น: ${s.defaultDir || '~/LASTRAGING-backups'} — ต้องอยู่นอกโฟลเดอร์โปรเจกต์`;
+  renderAutoBackupInfo(s);
+}
+
+async function openAutoBackup() {
+  setAutoBackupStatus('');
+  try {
+    const s = await api('/api/settings/backup');
+    fillAutoBackupForm(s);
+    if (s.lastError) setAutoBackupStatus(`สำรองล่าสุดไม่สำเร็จ: ${s.lastError}`, true);
+    autoBackupDialog.showModal();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+$('backupBtn').addEventListener('click', openAutoBackup);
+$('cancelAutoBackup').addEventListener('click', () => autoBackupDialog.close());
+
+$('autoBackupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const submit = $('autoBackupForm').querySelector('button[type="submit"]');
+  if (submit) submit.disabled = true;
+  setAutoBackupStatus('กำลังบันทึก…');
+  try {
+    const s = await api('/api/settings/backup', { method: 'PUT', body: JSON.stringify(autoBackupFormPayload()) });
+    fillAutoBackupForm(s);
+    if (s.lastError) setAutoBackupStatus(`บันทึกแล้ว แต่สำรองยังไม่สำเร็จ: ${s.lastError}`, true);
+    else setAutoBackupStatus(s.enabled ? 'บันทึกแล้ว — เปิดสำรองอัตโนมัติ' : 'บันทึกแล้ว — ปิดสำรองอัตโนมัติ');
+  } catch (err) {
+    setAutoBackupStatus(`บันทึกไม่ผ่าน: ${err.message}`, true);
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+});
+
+$('autoBackupRun').addEventListener('click', async () => {
+  const btn = $('autoBackupRun');
+  btn.disabled = true;
+  setAutoBackupStatus('กำลังสำรองข้อมูล…');
+  try {
+    const res = await api('/api/settings/backup/run', {
+      method: 'POST',
+      body: JSON.stringify(autoBackupFormPayload()),
+    });
+    if (res.state) fillAutoBackupForm(res.state);
+    const size = res.bytes != null ? ` (${res.files} ไฟล์, ${fmtSize(res.bytes)})` : '';
+    setAutoBackupStatus(`สำรองแล้ว: ${res.backupPath}${size}`);
+  } catch (err) {
+    setAutoBackupStatus(`สำรองไม่ผ่าน: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// --- In-app bootcamp guide ---
+const guideDialog = $('guideDialog');
+const welcomeDialog = $('welcomeDialog');
+const GUIDE_STORAGE_KEY = 'lastraging-guide-v1';
+const guideLessons = (window.LRASTRAGING_GUIDE && window.LRASTRAGING_GUIDE.lessons) || [];
+let guideIndex = 0;
+
+function loadGuideState() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(GUIDE_STORAGE_KEY) || '{}');
+    return {
+      welcomeSeen: Boolean(raw.welcomeSeen),
+      guideSeen: Boolean(raw.guideSeen),
+      done: raw.done && typeof raw.done === 'object' ? raw.done : {},
+    };
+  } catch {
+    return { welcomeSeen: false, guideSeen: false, done: {} };
+  }
+}
+
+let guideState = loadGuideState();
+
+function saveGuideState() {
+  try {
+    localStorage.setItem(GUIDE_STORAGE_KEY, JSON.stringify(guideState));
+  } catch {
+    // Ignore storage errors (private mode, etc.).
+  }
+}
+
+function guideDoneCount() {
+  return guideLessons.filter((l) => guideState.done[l.id]).length;
+}
+
+function updateGuideButtonPulse() {
+  const btn = $('guideBtn');
+  if (btn) btn.classList.toggle('guide-pulse', !guideState.guideSeen);
+}
+
+function renderGuideProgress() {
+  const total = guideLessons.length;
+  const done = guideDoneCount();
+  $('guideProgress').textContent = total ? `เรียนแล้ว ${done} / ${total} บท` : '';
+  $('guideProgressBar').style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
+}
+
+function renderGuideNav() {
+  const nav = $('guideNav');
+  nav.innerHTML = '';
+  guideLessons.forEach((lesson, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'guide-nav-item' + (i === guideIndex ? ' active' : '') + (guideState.done[lesson.id] ? ' done' : '');
+    const num = document.createElement('span');
+    num.className = 'gn-num';
+    num.textContent = guideState.done[lesson.id] ? '✓' : String(i + 1);
+    const title = document.createElement('span');
+    title.className = 'gn-title';
+    title.textContent = lesson.title;
+    btn.append(num, title);
+    btn.addEventListener('click', () => {
+      guideIndex = i;
+      renderGuide();
+    });
+    nav.append(btn);
+  });
+  const active = nav.querySelector('.guide-nav-item.active');
+  if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function runGuideAction(action) {
+  const map = {
+    model: () => openModelDialog(),
+    storage: () => openStorage(),
+    backup: () => openAutoBackup(),
+    raw: () => openRaw(),
+    lessons: () => openLessons(),
+    history: () => openBackups(),
+    new: () => $('newBtn').click(),
+    import: () => $('importBtn').click(),
+  };
+  if (!map[action]) return;
+  if (guideDialog.open) guideDialog.close();
+  setTimeout(map[action], 60);
+}
+
+function renderGuideLesson() {
+  const box = $('guideLesson');
+  box.innerHTML = '';
+  const lesson = guideLessons[guideIndex];
+  if (!lesson) return;
+  const kicker = document.createElement('div');
+  kicker.className = 'guide-kicker';
+  kicker.textContent = `บทที่ ${guideIndex + 1} จาก ${guideLessons.length}`;
+  const title = document.createElement('h3');
+  title.className = 'guide-lesson-title';
+  title.textContent = lesson.title;
+  const body = document.createElement('div');
+  body.className = 'guide-lesson-body';
+  body.innerHTML = lesson.html || '';
+  body.querySelectorAll('[data-goto]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const i = guideLessons.findIndex((l) => l.id === el.dataset.goto);
+      if (i < 0) return;
+      guideIndex = i;
+      renderGuide();
+    });
+  });
+  box.append(kicker, title, body);
+
+  if (Array.isArray(lesson.actions) && lesson.actions.length) {
+    const acts = document.createElement('div');
+    acts.className = 'guide-actions';
+    for (const a of lesson.actions) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = a.primary ? 'primary' : 'ghost';
+      btn.textContent = a.label;
+      btn.addEventListener('click', () => runGuideAction(a.action));
+      acts.append(btn);
+    }
+    box.append(acts);
+  }
+
+  const foot = document.createElement('div');
+  foot.className = 'guide-foot';
+  const prev = document.createElement('button');
+  prev.type = 'button';
+  prev.textContent = '← ก่อนหน้า';
+  prev.disabled = guideIndex <= 0;
+  prev.addEventListener('click', () => {
+    if (guideIndex <= 0) return;
+    guideIndex -= 1;
+    renderGuide();
+  });
+  const isDone = Boolean(guideState.done[lesson.id]);
+  const mark = document.createElement('button');
+  mark.type = 'button';
+  mark.className = 'guide-done' + (isDone ? ' active' : '');
+  mark.textContent = isDone ? '✓ เรียนแล้ว' : 'ทำเครื่องหมายว่าเรียนแล้ว';
+  mark.addEventListener('click', () => {
+    if (guideState.done[lesson.id]) delete guideState.done[lesson.id];
+    else guideState.done[lesson.id] = true;
+    saveGuideState();
+    renderGuide();
+  });
+  const last = guideIndex === guideLessons.length - 1;
+  const next = document.createElement('button');
+  next.type = 'button';
+  next.className = 'primary';
+  next.textContent = last ? 'จบคู่มือ' : 'ถัดไป →';
+  next.addEventListener('click', () => {
+    guideState.done[lesson.id] = true;
+    saveGuideState();
+    if (last) {
+      guideDialog.close();
+      return;
+    }
+    guideIndex += 1;
+    renderGuide();
+  });
+  foot.append(prev, mark, next);
+  box.append(foot);
+}
+
+function renderGuide() {
+  renderGuideProgress();
+  renderGuideNav();
+  renderGuideLesson();
+  $('guideLesson').scrollTop = 0;
+}
+
+function markWelcomeSeen() {
+  if (guideState.welcomeSeen) return;
+  guideState.welcomeSeen = true;
+  saveGuideState();
+}
+
+function openGuide(lessonId = '') {
+  if (!guideDialog) return;
+  if (welcomeDialog && welcomeDialog.open) welcomeDialog.close();
+  guideState.welcomeSeen = true;
+  guideState.guideSeen = true;
+  saveGuideState();
+  updateGuideButtonPulse();
+  if (lessonId) {
+    const i = guideLessons.findIndex((l) => l.id === lessonId);
+    if (i >= 0) guideIndex = i;
+  }
+  renderGuide();
+  if (!guideDialog.open) guideDialog.showModal();
+}
+
+function maybeShowWelcome() {
+  updateGuideButtonPulse();
+  if (guideState.welcomeSeen || !welcomeDialog) return;
+  setTimeout(() => {
+    if (guideState.welcomeSeen || welcomeDialog.open || !lockScreen.hidden) return;
+    welcomeDialog.showModal();
+  }, 350);
+}
+
+$('guideBtn').addEventListener('click', () => openGuide());
+$('closeGuide').addEventListener('click', () => guideDialog.close());
+$('welcomeStart').addEventListener('click', () => {
+  markWelcomeSeen();
+  welcomeDialog.close();
+  openGuide('intro');
+});
+$('welcomeSkip').addEventListener('click', () => {
+  markWelcomeSeen();
+  welcomeDialog.close();
+});
+welcomeDialog.addEventListener('close', () => {
+  if (lockScreen.hidden) markWelcomeSeen();
+});
+updateGuideButtonPulse();
+
 // --- Vault lock screen (6-digit PIN) ---
 const lockScreen = $('lockScreen');
 const safeEl = $('safe');
@@ -1803,6 +2322,7 @@ function openVault() {
     loadRules().catch((err) => {
       listEl.innerHTML = `<div class="note">โหลดไม่ได้: ${err.message}</div>`;
     });
+    maybeShowWelcome();
   };
   if (reduced) finish();
   else setTimeout(finish, 1000);

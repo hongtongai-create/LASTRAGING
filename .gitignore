@@ -5,3 +5,4 @@ config/backups/
 config/raw/
 config/storage.json
 config/lessons/
+config/auto-backup.json

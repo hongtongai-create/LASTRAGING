@@ -57,6 +57,10 @@
       </div>
     </div>
     <div class="topbar-actions">
+      <button id="guideBtn" class="ghost guide-btn">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19a2 2 0 0 1 2-2h13"/></svg>
+        คู่มือ
+      </button>
       <button id="lessonsBtn" class="ghost">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M5 4h11l3 3v13H5zM9 11h6M9 15h6"/></svg>
         บทเรียน
@@ -68,6 +72,10 @@
       <button id="historyBtn" class="ghost">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 8v4l3 2"/></svg>
         ประวัติ
+      </button>
+      <button id="backupBtn" class="ghost">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M7 18h10a4 4 0 0 0 .8-7.9A6 6 0 0 0 6.1 9.3 4.5 4.5 0 0 0 7 18zM12 12v5M9.5 14.5 12 12l2.5 2.5"/></svg>
+        สำรองข้อมูล
       </button>
       <button id="modelBtn" class="ghost">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
@@ -175,25 +183,34 @@
   <dialog id="modelDialog">
     <form id="modelForm" method="dialog">
       <h2>ตั้งค่าโมเดล</h2>
-      <p class="hint">ใช้สำหรับเรียกโมเดลของ LASTRAGING. API key เก็บไว้ฝั่งเซิร์ฟเวอร์ ไม่แสดงกลับมาที่หน้าเว็บ.</p>
-      <label>ผู้ให้บริการ (provider)
-        <select id="modelProvider"></select>
+      <p class="hint">ใช้สำหรับเรียกโมเดลของ LASTRAGING (worker และการคัดกรองบทเรียน). API key เก็บไว้ฝั่งเซิร์ฟเวอร์ ไม่แสดงกลับมาที่หน้าเว็บ.</p>
+      <div class="field">
+        <span class="field-label">1) เลือกเทมเพลตผู้ให้บริการ</span>
+        <div id="providerCards" class="provider-cards" role="radiogroup" aria-label="เลือกเทมเพลตผู้ให้บริการ"></div>
+      </div>
+      <label>2) URL ของ API
+        <input id="modelBaseUrl" autocomplete="off" spellcheck="false" placeholder="https://...">
       </label>
-      <label>URL ของ API
-        <input id="modelBaseUrl" autocomplete="off" placeholder="https://...">
-      </label>
-      <label>API key
-        <input id="modelApiKey" type="password" autocomplete="off" placeholder="วาง API key">
+      <div class="field">
+        <label for="modelApiKey">3) API key</label>
+        <div class="row key-row">
+          <input id="modelApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="วาง API key">
+          <button type="button" id="modelCheckKey">ตรวจคีย์ก่อนบันทึก</button>
+        </div>
         <span id="modelKeyHint" class="hint"></span>
-      </label>
-      <label>โมเดล
+        <div id="modelKeyHelp" class="model-key-help"></div>
+      </div>
+      <label>4) โมเดล
         <div class="row">
           <select id="modelName" style="flex: 1; min-width: 0"></select>
           <button type="button" id="modelRefresh">ดึงรายการโมเดล</button>
         </div>
+        <span class="hint">รายการโมเดลจะดึงให้อัตโนมัติเมื่อวางคีย์ที่ใช้ได้.</span>
       </label>
-      <div id="modelStatus" class="status"></div>
-      <div class="dialog-actions">
+      <div id="modelStatus" class="status" aria-live="polite"></div>
+      <div class="dialog-actions model-actions">
+        <button type="button" id="modelGuideLink" class="link-btn">ดูวิธีในคู่มือ</button>
+        <span class="spacer"></span>
         <button type="button" id="modelTest">ทดสอบ</button>
         <button type="button" id="cancelModel">ยกเลิก</button>
         <button type="submit" class="primary">บันทึก</button>
@@ -220,6 +237,34 @@
     <div class="dialog-actions">
       <button type="button" id="closeBackups">ปิด</button>
     </div>
+  </dialog>
+
+  <dialog id="autoBackupDialog">
+    <form id="autoBackupForm" method="dialog">
+      <h2>สำรองข้อมูลอัตโนมัติ</h2>
+      <p class="hint">คัดลอกข้อมูลไปเก็บไว้ในโฟลเดอร์ที่คุณเลือก — ไม่รวมคีย์ API, รหัส PIN และค่าที่เก็บข้อมูล. เมื่อเปิดอยู่ ระบบจะสำรองทุกครั้งที่มีข้อมูลใหม่ และสำรองซ้ำตามจำนวนวันด้านล่าง (ค่าเริ่มต้น 5 วัน).</p>
+      <label class="check-row"><input type="checkbox" id="autoBackupEnabled"> เปิดสำรองอัตโนมัติ</label>
+      <label>โฟลเดอร์ปลายทาง (พาธ)
+        <input id="autoBackupDir" autocomplete="off" spellcheck="false" placeholder="~/LASTRAGING-backups">
+        <span class="hint" id="autoBackupDirHint"></span>
+      </label>
+      <label>สำรองซ้ำทุกกี่วัน
+        <input id="autoBackupDays" type="number" min="1" max="365" step="1" value="5" inputmode="numeric">
+      </label>
+      <fieldset class="auto-backup-parts">
+        <legend>ข้อมูลที่จะสำรอง</legend>
+        <label><input type="checkbox" id="abPart_rules" checked> กฎ (rules/)</label>
+        <label><input type="checkbox" id="abPart_lessons" checked> บทเรียน (config/lessons/)</label>
+        <label><input type="checkbox" id="abPart_raw" checked> <span id="abPartRawLabel">คลังดิบในเครื่อง</span></label>
+      </fieldset>
+      <p class="hint" id="autoBackupInfo"></p>
+      <div id="autoBackupStatus" class="status"></div>
+      <div class="dialog-actions">
+        <button type="button" id="autoBackupRun">สำรองเดี๋ยวนี้</button>
+        <button type="button" id="cancelAutoBackup">ปิด</button>
+        <button type="submit" class="primary">บันทึก</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="rawDialog" class="wide">
@@ -330,6 +375,17 @@
       </div>
       <p class="hint" id="localInfo"></p>
       <div id="gdriveFields" hidden>
+        <div class="gdrive-guide-row">
+          <button type="button" id="storageGuideBtn" class="link-btn">คู่มือ Google Drive แบบทีละขั้น (สำหรับมือใหม่)</button>
+          <span class="hint">8 ขั้นตอน + วิธีแก้ปัญหา</span>
+        </div>
+        <ol class="hint-steps">
+          <li>สร้างโฟลเดอร์ใน Google Drive แล้วคัดลอก Folder ID (ส่วนท้าย URL <code>/folders/...</code>)</li>
+          <li>เปิด Google Drive API ในโปรเจกต์ Google Cloud</li>
+          <li>สร้าง Service account → สร้างคีย์ JSON → ดาวน์โหลดไฟล์</li>
+          <li>แชร์โฟลเดอร์ให้อีเมล service account (สิทธิ์ Editor)</li>
+          <li>วาง Folder ID + คีย์ JSON ด้านล่าง → กด “ทดสอบ” → “บันทึก”</li>
+        </ol>
         <label>Google Drive Folder ID (หรือ URL ของโฟลเดอร์)
           <input id="gdriveFolder" autocomplete="off" placeholder="https://drive.google.com/drive/folders/...">
         </label>
@@ -340,7 +396,7 @@
           <textarea id="gdriveKey" rows="5" spellcheck="false" placeholder='{"client_email":"...","private_key":"-----BEGIN PRIVATE KEY-----..."}'></textarea>
           <span id="gdriveKeyHint" class="hint"></span>
         </label>
-        <p class="hint">สร้าง service account ใน Google Cloud, เปิด Drive API, โหลดคีย์ JSON, แล้วแชร์โฟลเดอร์ Drive ให้อีเมลของ service account (สิทธิ์ Editor).</p>
+        <p class="hint">คีย์เก็บฝั่งเซิร์ฟเวอร์ที่ config/storage.json และไม่ส่งกลับมาที่หน้าเว็บ — ถ้าเคยบันทึกคีย์แล้ว เว้นช่องคีย์ว่างได้.</p>
       </div>
       <div id="storageStatus" class="status"></div>
       <div class="dialog-actions">
@@ -351,6 +407,42 @@
     </form>
   </dialog>
 
+  <dialog id="welcomeDialog" class="welcome-dialog">
+    <div class="welcome-badge">เริ่มต้นที่นี่ · ครั้งแรก</div>
+    <h2>ยินดีต้อนรับสู่ LASTRAGING</h2>
+    <p>ศูนย์กลางกฎสำหรับ agent ทุกตัว — เรียนทีละบทด้วยคู่มือบูทแคมป์ ตั้งแต่ติดตั้งจนใช้งานเป็น</p>
+    <div class="welcome-pointer">
+      <span class="wp-arrow" aria-hidden="true">←</span>
+      <span>กดปุ่ม <strong>“คู่มือ”</strong> บนแถบบน (ไอคอนหนังสือ) เพื่อเริ่มเรียนทีละบท</span>
+    </div>
+    <ol class="welcome-grid">
+      <li><span class="wg-num">1</span><span><strong>ติดตั้ง + PIN</strong><small>รันเซิร์ฟเวอร์ → เปิดหน้าเว็บ → ตั้งรหัส 6 หลัก</small></span></li>
+      <li><span class="wg-num">2</span><span><strong>ตั้งค่าโมเดล</strong><small>เลือกผู้ให้บริการ → วาง API key → ตรวจคีย์ → เลือกโมเดล</small></span></li>
+      <li><span class="wg-num">3</span><span><strong>Google Drive</strong><small>เก็บคลังดิบบน Drive แบบทีละขั้นสำหรับมือใหม่</small></span></li>
+      <li><span class="wg-num">4</span><span><strong>ใช้งานจริง</strong><small>กฎ เอกสารอ้างอิง คลังดิบ บทเรียน และสำรองข้อมูล</small></span></li>
+    </ol>
+    <div class="dialog-actions">
+      <button type="button" id="welcomeSkip">ข้ามไปใช้แอปเลย</button>
+      <button type="button" id="welcomeStart" class="primary">เปิดคู่มือตอนนี้</button>
+    </div>
+  </dialog>
+
+  <dialog id="guideDialog" class="wide guide-dialog">
+    <div class="guide-head">
+      <div class="guide-head-main">
+        <h2>คู่มือใช้งาน LASTRAGING · บูทแคมป์</h2>
+        <div class="guide-progress-row"><span id="guideProgress"></span><span class="guide-progress-note">อ่านทีละบท ทำตามได้เลย</span></div>
+        <div class="guide-progress-track"><i id="guideProgressBar"></i></div>
+      </div>
+      <button type="button" id="closeGuide" class="ghost">ปิด</button>
+    </div>
+    <div class="guide-body">
+      <nav id="guideNav" class="guide-nav" aria-label="บทเรียนในคู่มือ"></nav>
+      <section id="guideLesson" class="guide-lesson" aria-live="polite"></section>
+    </div>
+  </dialog>
+
+  <script src="/guide.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
